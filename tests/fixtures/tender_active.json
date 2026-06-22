@@ -1,39 +1,76 @@
 {
-  "id": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4",
-  "dateModified": "2024-03-15T11:22:33+02:00",
-  "tenderID": "UA-2024-03-15-000001-a",
-  "status": "active",
-  "procurementMethodType": "aboveThresholdUA",
-  "mainProcurementCategory": "works",
-  "procuringEntity": {
-    "identifier": {
-      "scheme": "UA-EDR",
-      "id": "12345678",
-      "legalName": "РњС–РЅС–СЃС‚РµСЂСЃС‚РІРѕ С–РЅС„СЂР°СЃС‚СЂСѓРєС‚СѓСЂРё"
-    },
-    "name": "РњС–РЅС–СЃС‚РµСЂСЃС‚РІРѕ С–РЅС„СЂР°СЃС‚СЂСѓРєС‚СѓСЂРё"
+  "procurementMethod": "open",
+  "tenderPeriod": {
+    "startDate": "2015-02-20T10:00:00+00:00",
+    "endDate": "2015-02-23T10:00:00+00:00"
+  },
+  "description": "Сіль технічна, помол 3, з додаванням антизлежувача, фасування в поліпропіленові мішки по 50кг.\nВідповідність вимог ДСТУ 4246:2003\nУмови поставки - самовивозом зі складу постачальника в межах м. Києва у відповідності до заявок замовника \nУмови оплати - оплата по факту поставки",
+  "title": "Сіль технічна",
+  "minimalStep": {
+    "currency": "UAH",
+    "amount": 500.0,
+    "valueAddedTaxIncluded": true
   },
   "items": [
     {
-      "id": "item001",
-      "description": "Р‘СѓРґС–РІРµР»СЊРЅС– СЂРѕР±РѕС‚Рё",
-      "classification": {
-        "scheme": "Р”Рљ021",
-        "id": "45233100-0",
-        "description": "Р‘СѓРґС–РІРЅРёС†С‚РІРѕ РґРѕСЂС–Рі"
+      "unit": {
+        "code": "TNE",
+        "name": "tonne (metric ton)"
       },
-      "quantity": 1,
-      "unit": {"name": "РїРѕСЃР»СѓРіР°"}
+      "additionalClassifications": [
+        {
+          "scheme": "ДКПП",
+          "id": "08.93.1",
+          "description": "Сіль і чистий хлорид натрію; вода морська та сольові розчини"
+        }
+      ],
+      "description": "Сіль технічна, помол 3, з додаванням антизлежувача, фасування в поліпропіленові мішки по 50кг.\nВідповідність вимог ДСТУ 4246:2003",
+      "classification": {
+        "scheme": "CPV",
+        "description": "Сіль кам'яна ",
+        "id": "14410000-8"
+      },
+      "quantity": 140
     }
   ],
-  "funders": [],
   "value": {
-    "amount": 5000000.0,
-    "currency": "UAH"
+    "currency": "UAH",
+    "amount": 119000.0,
+    "valueAddedTaxIncluded": true
   },
-  "tenderPeriod": {
-    "startDate": "2024-03-01T00:00:00+02:00",
-    "endDate": "2024-03-20T00:00:00+02:00"
+  "submissionMethod": "electronicAuction",
+  "procuringEntity": {
+    "contactPoint": {
+      "telephone": "2546560",
+      "url": "http://kpt.kiev.ua/",
+      "faxNumber": "2546580",
+      "name": "КОМУНАЛЬНЕ ПІДПРИЄМСТВО \"КИЇВПАСТРАНС\"",
+      "email": "kalinovsky.dmitry@gmail.com"
+    },
+    "identifier": {
+      "scheme": "UA-EDR",
+      "id": "31725604",
+      "legalName": "КОМУНАЛЬНЕ ПІДПРИЄМСТВО \"КИЇВПАСТРАНС\""
+    },
+    "name": "КОМУНАЛЬНЕ ПІДПРИЄМСТВО \"КИЇВПАСТРАНС\"",
+    "address": {
+      "postalCode": "04070",
+      "countryName": "Україна",
+      "streetAddress": "Набережне шосе, 2",
+      "region": "Київська",
+      "locality": "Київ"
+    }
   },
-  "contracts": []
+  "status": "unsuccessful",
+  "tenderID": "UA-2015-02-16-000001",
+  "enquiryPeriod": {
+    "startDate": "2015-02-16T16:34:49.598954+02:00",
+    "endDate": "2015-02-20T10:00:00+00:00"
+  },
+  "owner": "e-tender.biz",
+  "dateModified": "2015-02-23T12:00:00.756010+02:00",
+  "awardCriteria": "lowestCost",
+  "dateCreated": "2015-02-16T16:34:49.656892+02:00",
+  "procurementMethodType": "belowThreshold",
+  "id": "09076ffc415e4d57ad7046aacc91b6e1"
 }

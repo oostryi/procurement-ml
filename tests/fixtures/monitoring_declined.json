@@ -1,24 +1,185 @@
 {
-  "id": "mon002def",
-  "dateModified": "2024-07-10T11:00:00+03:00",
-  "monitoringID": "UA-M-2024-06-15-000002",
+  "tender_id": "a2027f8d5a504c4993520dbfc8e30acf",
+  "monitoring_id": "UA-M-2018-09-21-000004",
   "status": "declined",
-  "tender_id": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4",
-  "reasons": ["authorities"],
-  "procuringStages": ["awarding", "contracting"],
+  "reasons": [
+    "indicator",
+    "fiscal"
+  ],
+  "procuringStages": [
+    "planning"
+  ],
   "monitoringPeriod": {
-    "startDate": "2024-06-15T00:00:00+03:00",
-    "endDate": "2024-07-05T00:00:00+03:00"
+    "startDate": "2018-09-24T11:36:14.752508+03:00",
+    "endDate": "2018-10-20T00:00:00+03:00"
   },
+  "eliminationPeriod": {
+    "startDate": "2018-10-16T17:13:51.970375+03:00",
+    "endDate": "2018-10-20T00:00:00+03:00"
+  },
+  "posts": [
+    {
+      "id": "2129e28abeef4da29796c9a074483913",
+      "title": "Про надання  пояснень",
+      "description": "Надсилаємо письмовий запит, що додається",
+      "documents": [
+        {
+          "id": "fb8dd900ebd64425a0a000b4f5a98523",
+          "hash": "md5:18480f6c854fbe2e1a44fb226f3e71e4",
+          "title": "Запит_пояснення 1.pdf",
+          "format": "text/plain",
+          "url": "https://public.docs.openprocurement.org/get/5caa2fc9493c4626900328d4dcac3806?KeyID=52462340&Signature=fH19sExALAKhfFenEkEPWJgnmqawRpMEn8lJzz34ImTaKdVSyyPLfCtiYshvrfAmNHIyaRA8uaG55NX2gfJGDw%253D%253D",
+          "datePublished": "2018-10-03T14:38:59.404954+03:00",
+          "dateModified": "2018-10-03T14:38:59.404970+03:00",
+          "author": "monitoring_owner"
+        },
+        {
+          "id": "2d28f56fb4f34388a20a006135b78a4e",
+          "hash": "md5:4a9a56fda0bf170221ba2eff771180d5",
+          "title": "sign.p7s",
+          "format": "application/pkcs7-signature",
+          "url": "https://public.docs.openprocurement.org/get/750fee322abd4a5bb834de8ab3438bec?KeyID=52462340&Signature=xBIPIanEjdnvFNnj6VKNcs2YHWOLb4NxoWRrRFXJez%2FpAqevsczt%2F5nTvpQORZV2qoEg8yWSuycGnkNVgAo2Bw%253D%253D",
+          "datePublished": "2018-10-03T14:39:48.089314+03:00",
+          "dateModified": "2018-10-03T14:39:48.089334+03:00",
+          "author": "monitoring_owner"
+        }
+      ],
+      "author": "monitoring_owner",
+      "postOf": "decision",
+      "datePublished": "2018-10-03T14:38:59.405050+03:00",
+      "dateOverdue": "2018-10-09T00:00:00+03:00",
+      "relatedParty": "d807719ab8e147a0a87e451cc9722ba9"
+    },
+    {
+      "id": "08697ac970594b389b22695301d35c9c",
+      "title": "Ремонт пунктів вимірювання газу на ГРС УМГ \"ПРИКАРПАТТРАНСГАЗ\" (Роботи, пов’язані з об’єктами завершеного чи незавершеного будівництва та об’єктів цивільного будівництва)",
+      "description": "Щодо інформації (документів), що була змінена під час проведення електронного аукціону",
+      "documents": [
+        {
+          "id": "4618f63a1ec34e23a9c0f4c84d1ba29a",
+          "hash": "md5:b1c1501232546bb0ac689f01b2e5e5d1",
+          "title": "ЩОДО ПОЯСНЕННЯ.pdf",
+          "format": "application/pdf",
+          "url": "https://public.docs.openprocurement.org/get/5eb6d26648ed477dbe5edcdadb822cbb?KeyID=52462340&Signature=pTO5btaUTJMxr7d%2FwZqKEki5F4wd1hy%252BBYhD03nH2K3ouarX8z%252B3rRhnDRvMYiw5vQ11%252BxWKAB75N5SapNkECw%253D%253D",
+          "datePublished": "2018-10-08T16:06:56.671983+03:00",
+          "dateModified": "2018-10-08T16:06:56.672001+03:00",
+          "author": "tender_owner"
+        },
+        {
+          "id": "0b46b98e4d8e4e0395296e57ddf4942f",
+          "hash": "md5:3969e5b7f2efc4a33437c23c79d1233a",
+          "title": "sign.p7s",
+          "format": "application/pkcs7-signature",
+          "url": "https://public.docs.openprocurement.org/get/09b4e7d8af6547618631863f12bc0e74?KeyID=52462340&Signature=M9cCWHfXBkE38JhcroqQXXB2uiwpTPXBImwpha3h%252BY1ZqtVqcz8bfm14WTiY8v9HhMF%252BijqsOjgGSqvNb6uGCQ%253D%253D",
+          "datePublished": "2018-10-08T16:29:30.558593+03:00",
+          "dateModified": "2018-10-08T16:29:30.558628+03:00",
+          "author": "tender_owner"
+        }
+      ],
+      "author": "tender_owner",
+      "postOf": "decision",
+      "datePublished": "2018-10-08T16:06:51.111769+03:00"
+    },
+    {
+      "id": "e8dca86dbf714e6d8f60e88b95c1e962",
+      "title": "Ремонт пунктів вимірювання газу на ГРС УМГ \"ПРИКАРПАТТРАНСГАЗ\" (Роботи, пов’язані з об’єктами завершеного чи незавершеного будівництва та об’єктів цивільного будівництва)",
+      "description": "Щодо інформації (документів), що була змінена під час проведення електронного аукціону",
+      "documents": [
+        {
+          "id": "6ff524090ae14cce8d20d19c5a751144",
+          "hash": "md5:b1c1501232546bb0ac689f01b2e5e5d1",
+          "title": "ЩОДО ПОЯСНЕННЯ.pdf",
+          "format": "application/pdf",
+          "url": "https://public.docs.openprocurement.org/get/b8434256cbcd4f0399e7c7aabb0c42fd?KeyID=52462340&Signature=fYYDv9OejlY6qLtWL%2FLRBPsHXeofA6mNyesEbm2QxtUI49t%2FPUpuP%2FfraShvikXjiuuYKkPE66iLACvdx56jDQ%253D%253D",
+          "datePublished": "2018-10-11T16:06:20.504983+03:00",
+          "dateModified": "2018-10-11T16:06:20.505002+03:00",
+          "author": "tender_owner"
+        },
+        {
+          "id": "0c70473f65634b6bbebe261151bbaf78",
+          "hash": "md5:eb9525c789c2e0ccfc0d7d4f4c8332f8",
+          "title": "sign.p7s",
+          "format": "application/pkcs7-signature",
+          "url": "https://public.docs.openprocurement.org/get/9777f842acd449f5b13720707047c637?KeyID=52462340&Signature=Waa73NFDtFyVcXLx9SEiBkKdsnYwlN4DpUIJgxXR8gWLKJHkUZUsRT4emw7OoyDiQiNJZ1rdIkGVovy29V1ICg%253D%253D",
+          "datePublished": "2018-10-11T16:18:29.470725+03:00",
+          "dateModified": "2018-10-11T16:18:29.470744+03:00",
+          "author": "tender_owner"
+        }
+      ],
+      "author": "tender_owner",
+      "postOf": "decision",
+      "datePublished": "2018-10-11T16:06:18.751795+03:00",
+      "relatedPost": "2129e28abeef4da29796c9a074483913"
+    }
+  ],
+  "parties": [
+    {
+      "id": "d807719ab8e147a0a87e451cc9722ba9",
+      "name": "ДЕРЖАВНА АУДИТОРСЬКА СЛУЖБА УКРАЇНИ ( обл.)",
+      "datePublished": "2018-09-21T10:30:06.685378+03:00",
+      "identifier": {
+        "scheme": "UA-EDR",
+        "id": "40165856",
+        "legalName": "ДЕРЖАВНА АУДИТОРСЬКА СЛУЖБА УКРАЇНИ",
+        "uri": "http://www.dkrs.gov.ua"
+      },
+      "address": {
+        "locality": "Київ",
+        "countryName": "Ukraine"
+      },
+      "contactPoint": {
+        "email": "mykhailov.monitoryng@gmail.com",
+        "telephone": "+38 (0 95) 304-04-77",
+        "name": "ДЕРЖАВНА АУДИТОРСЬКА СЛУЖБА УКРАЇНИ ( обл.)"
+      },
+      "roles": [
+        "sas"
+      ]
+    }
+  ],
+  "dateModified": "2018-10-16T17:13:51.970375+03:00",
+  "endDate": "2018-10-17T00:00:00+03:00",
+  "dateCreated": "2018-09-21T10:30:04.681740+03:00",
+  "owner": "prz",
+  "tender_owner": "it.ua",
+  "id": "452ddfbfd1d546acb03fdbc39227b879",
   "decision": {
-    "datePublished": "2024-06-15T08:00:00+03:00",
-    "description": "Р РѕР·РїРѕС‡Р°С‚Рѕ РјРѕРЅС–С‚РѕСЂРёРЅРі"
+    "description": "ДЕРЖАВНА АУДИТОРСЬКА СЛУЖБА УКРАЇНИ\n\nН А К А З\n\n\n21.09.2018\t\t№\t208\n\t\t\t\nКиїв\n\n\nПро тестування \nперсонального кабінету \nДержаудитслужби в \nелектронній системі \nзакупівель\n\n\nВідповідно до пункту 9 Положення про Державну аудиторську службу України, затвердженого постановою Кабінету Міністрів України від 03 лютого 2016 року № 43, з метою тестування механізму зворотного зв'язку із замовниками та напрацювання практичного досвіду стосовно функціональних можливостей персонального кабінету Держаудитслужби в електронній системі закупівель  під час проведення моніторингу закупівель \n\nНАКАЗУЮ: \n\n1. Провести тестування шляхом здійснення заходів у персональному кабінеті Держаудитслужби в електронній системі закупівель, передбачених для здійснення моніторингу закупівель відповідно до переліку, що додається (за згодою відповідних замовників).\n2. Департаменту контролю у сфері закупівель забезпечити проведення тестування персонального кабінету Держаудитслужби в електронній системі закупівель, зазначеного у пункті 1 цього наказу.\n\n\nГолова\t\t\t\t\tпідпис\t\t             \tЛ. ГАВРИЛОВА\n\n Додаток \n\nдо наказу Державної аудиторської служби України\n\nвід   21.09.2018            № 208\n\n\nПерелік\nзакупівель, щодо яких здійснюється тестування моніторингу закупівель\n\n\n№, з/п, Оголошення про проведення процедури закупівлі та/або повідомлення про намір укласти договір на веб-порталі Уповноваженого органу\tОпис підстав для здійснення моніторингу закупівлі\n\tунікальний номер \tдата оприлюднення на веб-порталі Уповноваженого органу\t\n1\tUA-2018-08-03-002144-b\t03 серпня 2018 р.\tІнформація, отримана від замовника\n2\tUA-2018-09-13-000201-a\t13 вересня 2018 р.\tІнформація, отримана від замовника\n3\tUA-2018-06-13-000667-b\t13 червня 2018 р.\tІнформація, отримана від замовника\n4\tUA-2018-09-06-002134-a\t06 вересня 2018 р.\tІнформація, отримана від замовника\n5\tUA-2018-09-13-000379-c\t13 вересня 2018 р.\tІнформація, отримана від замовника\n6\tUA-2017-07-07-001332-b\t07 липня 2017 р.\tІнформація, отримана від замовника\n7\tUA-2018-08-31-000153-a\t31 серпня 2018 р.\tІнформація, отримана від замовника\n\n\nДиректор Департаменту контролю у сфері закупівель\tпідпис \t                        С. АНІЩЕНКО",
+    "documents": [
+      {
+        "id": "0c5d6b7b51044cdca9baee3a56c5767b",
+        "hash": "md5:3e2e39322ad76b705c2c405f1d1495e4",
+        "title": "sign.p7s",
+        "format": "application/pkcs7-signature",
+        "url": "https://public.docs.openprocurement.org/get/a98d39bd6c054e05a3290b4e6db0e442?KeyID=52462340&Signature=DQIVhEPi%252BnehUz5bvPnJxnFZMEEwk09VeDo5sOQ49SkPqK97NomWQ%252BlSCWXy6bzLIK42QsZNQKHFRUx%252BJ%2F%252BfDg%253D%253D",
+        "datePublished": "2018-09-24T11:36:14.745196+03:00",
+        "dateModified": "2018-09-24T11:36:14.745212+03:00",
+        "author": "monitoring_owner"
+      }
+    ],
+    "dateCreated": "2018-09-24T11:36:14.745304+03:00",
+    "datePublished": "2018-09-24T11:36:14.752508+03:00",
+    "date": "2018-09-21T00:00:00+03:00",
+    "relatedParty": "d807719ab8e147a0a87e451cc9722ba9"
   },
   "conclusion": {
+    "documents": [
+      {
+        "id": "829b77a0691e48c5840a37821da5772b",
+        "hash": "md5:e3efb1a5b4a7911af09fce4117936687",
+        "title": "sign.p7s",
+        "format": "application/pkcs7-signature",
+        "url": "https://public.docs.openprocurement.org/get/c2cf3c29f71b44369e7be8ee5850105c?KeyID=52462340&Signature=Rdt9k7hp7LFTcGRU7nzOMtRihPE%2FEjiEMPu7zsGBTnQLuIS8dcBtOw6vw7tUi8fPAomUK%2FqJY1shyHwKWqxlBw%253D%253D",
+        "datePublished": "2018-10-16T17:13:51.939998+03:00",
+        "dateModified": "2018-10-16T17:13:51.940014+03:00"
+      }
+    ],
+    "dateCreated": "2018-10-16T17:13:51.940104+03:00",
+    "datePublished": "2018-10-16T17:13:51.970375+03:00",
     "violationOccurred": false,
-    "violationType": [],
-    "date": "2024-07-05T10:00:00+03:00",
-    "datePublished": "2024-07-08T14:00:00+03:00",
-    "description": "РџРѕСЂСѓС€РµРЅСЊ РЅРµ РІРёСЏРІР»РµРЅРѕ"
+    "auditFinding": "Відповідно до наказу Державної аудиторської служби України від 21.09.2018 № 208 «Про тестування персонального кабінету Держаудитслужби в електронній системі закупівель» з 24.09.2018 по 12.10.2018 проводиться тестування шляхом здійснення заходів у персональному кабінеті Держаудитслужби в електронній системі закупівель (далі – Кабінет), передбачених для здійснення моніторингу закупівель відповідно до затвердженого переліку, зокрема, закупівлі робіт із ремонту пунктів вимірювання газу на ГРС УМГ «Прикарпаттрансгаз», яку проводить філія «Управління магістральних газопроводів «Прикарпаттрансгаз» акціонерного товариства «Укртрансгаз».\nЗа результатами тестування відпрацьовується механізм зворотного зв'язку із Замовником, зокрема, шляхом направлення через електронну систему закупівель запиту про надання пояснень щодо встановлення вимог у тендерній документації та отримання від Замовника відповідних прояснень.\nНапрацьовується практичний досвід стосовно функціональних можливостей Кабінету в електронній системі закупівель під час проведення моніторингу закупівель та встановлено окремі недоліки програмного інтерфейсу Кабінету та його функціональних можливостей.\nПід час тестування Кабінету постають технічні проблеми, про які Держаудитслужба повідомляє ДП «ПРОЗОРРО».",
+    "stringsAttached": "_",
+    "description": "_",
+    "date": "2018-10-16T00:00:00+03:00"
   }
 }
