@@ -1,76 +1,76 @@
-{
-  "procurementMethod": "open",
-  "tenderPeriod": {
-    "startDate": "2015-02-20T10:00:00+00:00",
-    "endDate": "2015-02-23T10:00:00+00:00"
-  },
-  "description": "Сіль технічна, помол 3, з додаванням антизлежувача, фасування в поліпропіленові мішки по 50кг.\nВідповідність вимог ДСТУ 4246:2003\nУмови поставки - самовивозом зі складу постачальника в межах м. Києва у відповідності до заявок замовника \nУмови оплати - оплата по факту поставки",
-  "title": "Сіль технічна",
-  "minimalStep": {
-    "currency": "UAH",
-    "amount": 500.0,
-    "valueAddedTaxIncluded": true
-  },
-  "items": [
-    {
-      "unit": {
-        "code": "TNE",
-        "name": "tonne (metric ton)"
-      },
-      "additionalClassifications": [
-        {
-          "scheme": "ДКПП",
-          "id": "08.93.1",
-          "description": "Сіль і чистий хлорид натрію; вода морська та сольові розчини"
-        }
-      ],
-      "description": "Сіль технічна, помол 3, з додаванням антизлежувача, фасування в поліпропіленові мішки по 50кг.\nВідповідність вимог ДСТУ 4246:2003",
-      "classification": {
-        "scheme": "CPV",
-        "description": "Сіль кам'яна ",
-        "id": "14410000-8"
-      },
-      "quantity": 140
-    }
-  ],
-  "value": {
-    "currency": "UAH",
-    "amount": 119000.0,
-    "valueAddedTaxIncluded": true
-  },
-  "submissionMethod": "electronicAuction",
-  "procuringEntity": {
-    "contactPoint": {
-      "telephone": "2546560",
-      "url": "http://kpt.kiev.ua/",
-      "faxNumber": "2546580",
-      "name": "КОМУНАЛЬНЕ ПІДПРИЄМСТВО \"КИЇВПАСТРАНС\"",
-      "email": "kalinovsky.dmitry@gmail.com"
-    },
-    "identifier": {
-      "scheme": "UA-EDR",
-      "id": "31725604",
-      "legalName": "КОМУНАЛЬНЕ ПІДПРИЄМСТВО \"КИЇВПАСТРАНС\""
-    },
-    "name": "КОМУНАЛЬНЕ ПІДПРИЄМСТВО \"КИЇВПАСТРАНС\"",
-    "address": {
-      "postalCode": "04070",
-      "countryName": "Україна",
-      "streetAddress": "Набережне шосе, 2",
-      "region": "Київська",
-      "locality": "Київ"
-    }
-  },
-  "status": "unsuccessful",
-  "tenderID": "UA-2015-02-16-000001",
-  "enquiryPeriod": {
-    "startDate": "2015-02-16T16:34:49.598954+02:00",
-    "endDate": "2015-02-20T10:00:00+00:00"
-  },
-  "owner": "e-tender.biz",
-  "dateModified": "2015-02-23T12:00:00.756010+02:00",
-  "awardCriteria": "lowestCost",
-  "dateCreated": "2015-02-16T16:34:49.656892+02:00",
-  "procurementMethodType": "belowThreshold",
-  "id": "09076ffc415e4d57ad7046aacc91b6e1"
+{
+  "procurementMethod": "open",
+  "tenderPeriod": {
+    "startDate": "2015-02-20T10:00:00+00:00",
+    "endDate": "2015-02-23T10:00:00+00:00"
+  },
+  "description": "РЎС–Р»СЊ С‚РµС…РЅС–С‡РЅР°, РїРѕРјРѕР» 3, Р· РґРѕРґР°РІР°РЅРЅСЏРј Р°РЅС‚РёР·Р»РµР¶СѓРІР°С‡Р°, С„Р°СЃСѓРІР°РЅРЅСЏ РІ РїРѕР»С–РїСЂРѕРїС–Р»РµРЅРѕРІС– РјС–С€РєРё РїРѕ 50РєРі.\nР’С–РґРїРѕРІС–РґРЅС–СЃС‚СЊ РІРёРјРѕРі Р”РЎРўРЈ 4246:2003\nРЈРјРѕРІРё РїРѕСЃС‚Р°РІРєРё - СЃР°РјРѕРІРёРІРѕР·РѕРј Р·С– СЃРєР»Р°РґСѓ РїРѕСЃС‚Р°С‡Р°Р»СЊРЅРёРєР° РІ РјРµР¶Р°С… Рј. РљРёС”РІР° Сѓ РІС–РґРїРѕРІС–РґРЅРѕСЃС‚С– РґРѕ Р·Р°СЏРІРѕРє Р·Р°РјРѕРІРЅРёРєР° \nРЈРјРѕРІРё РѕРїР»Р°С‚Рё - РѕРїР»Р°С‚Р° РїРѕ С„Р°РєС‚Сѓ РїРѕСЃС‚Р°РІРєРё",
+  "title": "РЎС–Р»СЊ С‚РµС…РЅС–С‡РЅР°",
+  "minimalStep": {
+    "currency": "UAH",
+    "amount": 500.0,
+    "valueAddedTaxIncluded": true
+  },
+  "items": [
+    {
+      "unit": {
+        "code": "TNE",
+        "name": "tonne (metric ton)"
+      },
+      "additionalClassifications": [
+        {
+          "scheme": "Р”РљРџРџ",
+          "id": "08.93.1",
+          "description": "РЎС–Р»СЊ С– С‡РёСЃС‚РёР№ С…Р»РѕСЂРёРґ РЅР°С‚СЂС–СЋ; РІРѕРґР° РјРѕСЂСЃСЊРєР° С‚Р° СЃРѕР»СЊРѕРІС– СЂРѕР·С‡РёРЅРё"
+        }
+      ],
+      "description": "РЎС–Р»СЊ С‚РµС…РЅС–С‡РЅР°, РїРѕРјРѕР» 3, Р· РґРѕРґР°РІР°РЅРЅСЏРј Р°РЅС‚РёР·Р»РµР¶СѓРІР°С‡Р°, С„Р°СЃСѓРІР°РЅРЅСЏ РІ РїРѕР»С–РїСЂРѕРїС–Р»РµРЅРѕРІС– РјС–С€РєРё РїРѕ 50РєРі.\nР’С–РґРїРѕРІС–РґРЅС–СЃС‚СЊ РІРёРјРѕРі Р”РЎРўРЈ 4246:2003",
+      "classification": {
+        "scheme": "CPV",
+        "description": "РЎС–Р»СЊ РєР°Рј'СЏРЅР°В ",
+        "id": "14410000-8"
+      },
+      "quantity": 140
+    }
+  ],
+  "value": {
+    "currency": "UAH",
+    "amount": 119000.0,
+    "valueAddedTaxIncluded": true
+  },
+  "submissionMethod": "electronicAuction",
+  "procuringEntity": {
+    "contactPoint": {
+      "telephone": "2546560",
+      "url": "http://kpt.kiev.ua/",
+      "faxNumber": "2546580",
+      "name": "РљРћРњРЈРќРђР›Р¬РќР• РџР†Р”РџР РР„РњРЎРўР’Рћ \"РљРР‡Р’РџРђРЎРўР РђРќРЎ\"",
+      "email": "kalinovsky.dmitry@gmail.com"
+    },
+    "identifier": {
+      "scheme": "UA-EDR",
+      "id": "31725604",
+      "legalName": "РљРћРњРЈРќРђР›Р¬РќР• РџР†Р”РџР РР„РњРЎРўР’Рћ \"РљРР‡Р’РџРђРЎРўР РђРќРЎ\""
+    },
+    "name": "РљРћРњРЈРќРђР›Р¬РќР• РџР†Р”РџР РР„РњРЎРўР’Рћ \"РљРР‡Р’РџРђРЎРўР РђРќРЎ\"",
+    "address": {
+      "postalCode": "04070",
+      "countryName": "РЈРєСЂР°С—РЅР°",
+      "streetAddress": "РќР°Р±РµСЂРµР¶РЅРµ С€РѕСЃРµ, 2",
+      "region": "РљРёС—РІСЃСЊРєР°",
+      "locality": "РљРёС—РІ"
+    }
+  },
+  "status": "unsuccessful",
+  "tenderID": "UA-2015-02-16-000001",
+  "enquiryPeriod": {
+    "startDate": "2015-02-16T16:34:49.598954+02:00",
+    "endDate": "2015-02-20T10:00:00+00:00"
+  },
+  "owner": "e-tender.biz",
+  "dateModified": "2015-02-23T12:00:00.756010+02:00",
+  "awardCriteria": "lowestCost",
+  "dateCreated": "2015-02-16T16:34:49.656892+02:00",
+  "procurementMethodType": "belowThreshold",
+  "id": "09076ffc415e4d57ad7046aacc91b6e1"
 }
