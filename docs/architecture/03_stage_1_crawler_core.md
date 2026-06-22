@@ -125,3 +125,22 @@ Hands the two crawlers (`04`, `05`) a ready substrate: `ApiClient`, `Bookkeeping
 - **Malformed / partial (redacted) payload.** Store verbatim anyway with a `fetch_status='fetched'`; do not fail the crawl on content. `06` decides how to interpret partial records (per `02`'s redaction finding).
 - **Disk growth from append-only snapshots.** Accepted trade-off for point-in-time capability; Parquet compression + dated partitions keep it manageable, and old partitions can be cold-archived without affecting bookkeeping.
 - **SQLite write contention.** Single-writer synchronous design avoids it by construction; if concurrency is ever added, switch bookkeeping to WAL mode — but that is out of MVP scope.
+
+---
+
+## 6. Verification & Definition of Done
+
+This is the foundation every crawler stands on, so its invariants are tested most heavily. See `12_testing_and_verification.md` for the taxonomy; the **idempotency invariant** below is the one v1 lacked and the one that must never regress.
+
+**Assertions (Definition of Done):**
+- **Idempotency ordering (the critical invariant):** the feed `offset` is committed to SQLite *only after* the batch's Parquet is durably flushed. Asserted directly — a spy records the order and proves `flush` precedes `commit_offset` (`tests/core/test_feed_walker.py`).
+- **Resume after crash:** restarting from the last committed offset re-walks at most one batch and skips nothing; an entity that failed its detail fetch reappears in `pending()` and is retried next run.
+- **Upsert versioning:** a newer `dateModified` resets `fetch_status='discovered'` (re-fetch); an older one does not requeue.
+- **Raw snapshot contract:** output is exactly the 5-column envelope schema (`entity_id, date_modified, fetched_at, payload_json, source_offset`), rows sorted by `entity_id`, written to `fetched_date=YYYY-MM-DD/part-NNNN.parquet`; multiple flushes increment the part number; batch overflow writes multiple parts.
+- **Offset is opaque TEXT:** both the tender compound string (`epoch.seq.ver.hash`) and the monitoring float round-trip through SQLite uncorrupted.
+- **Malformed/partial payload** is stored verbatim with `fetch_status='fetched'`; the crawl is never failed on content.
+- **Reproducibility:** re-running the same `FakeApi` feed produces identical (sorted, deduped) Parquet output.
+
+**Test layers:** unit (`tests/core/`) + integration/resume (`tests/integration/`, planned) + the idempotency invariant.
+
+**Done when:** milestone **M1** in doc `12` §5 — unit + contract + integration + idempotency all green.

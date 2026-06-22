@@ -81,3 +81,20 @@ Guarantees: the test set was untouched during training/selection; the final feat
 - **Contaminated negatives bias the boundary.** Option-2 mode available for a clean-label comparison; framing kept honest so results aren't over-claimed.
 - **Poor calibration despite good ranking.** Isotonic/Platt on validation; if calibration is intrinsically unstable (small positives), `11` reports ranking metrics and defers a fixed threshold (which is the deployment-framing decision anyway).
 - **Non-reproducible runs.** Fixed seeds, logged configs, split-manifest references; a run is reconstructable from its `train_manifest.json`.
+
+---
+
+## 6. Verification & Definition of Done
+
+The DoD here protects **selection integrity** (the test set stays held-out) and arms the first half of the memorization audit (the SHAP dominance alarm). Not yet implemented: assertions are written now as `@pytest.mark.skip` contract tests (doc `12` §6).
+
+**Assertions (Definition of Done):**
+- **Test set quarantined:** the SHAP-driven selection loop uses only train (fit) and validation (decide); an assertion confirms the test split is never read during training/selection.
+- **Dominating-feature alarm:** when one feature carries most of the SHAP mass, the run flags it as a memorization suspect (v1's failure mode) for the `11` audit — verified on a synthetic case where one feature dominates.
+- **Imbalance handling:** class weighting / PR-AUC-style objective is used; accuracy is explicitly not the objective and an all-negative degenerate model is rejected.
+- **Reproducibility:** fixed seeds; the run is reconstructable from `train_manifest.json` (config hash, split references, selected features).
+- **SHAP is necessary-not-sufficient:** the doc/test record that interaction-based memorization can evade SHAP, so the grouped-buyer gate in `11` is mandatory, not optional.
+
+**Test layers:** unit + selection-integrity invariant; feeds the evaluation gate in `11`.
+
+**Done when:** milestone **M4** in doc `12` §5.

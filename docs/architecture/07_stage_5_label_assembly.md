@@ -93,3 +93,22 @@ Guarantees: target is reproducible from `label_asof` (no future leakage); the PU
 - **Monitoring links to a tender outside scope.** Left-join; unmatched monitorings counted, not dropped silently — a spike flags a linkage-field or scope bug from `05`/`06`.
 - **Extreme class imbalance once restricted to UF-CPV.** Surfaced here as the positive rate in the manifest; handled modelling-side in `10`, evaluation-side in `11`.
 - **Label changes if re-run later (a monitoring resolved since).** Expected and correct — that is what `label_asof` versions. Two runs with different `asof` are *different, both-valid* label sets; the manifest records which.
+
+---
+
+## 6. Verification & Definition of Done
+
+The highest-risk stage: mislabeling silently determines what the model learns. Its DoD pins the **status→label mapping** and the **label-maturity** invariant. Not yet implemented: assertions are written now as `@pytest.mark.skip` contract tests (doc `12` §6).
+
+**Assertions (Definition of Done):**
+- **Status → label mapping** is exactly: `{addressed, completed}` → `violation=1`; `{declined, closed}` → `violation=0`; `{active, draft}` → censored (`immature_label=true`); `{stopped, cancelled}` → excluded from the supervised set. Driven by the real `monitoring_addressed`/`monitoring_declined` fixtures.
+- **Label-time honesty:** every label is stamped with `label_asof` and is a function only of monitorings known by that date; no future monitoring contributes. Recomputing at the same `asof` reproduces the label set.
+- **Maturity flag:** `label_maturity_days = label_asof − cutoff_date_signed`; `immature_label` is set below the Stage 0 lag threshold.
+- **Conflict precedence:** a tender with conflicting monitorings resolves to **any-resolved-positive-wins**.
+- **Status/`violationType` disagreement** is logged and counted (status authoritative); a high discrepancy rate is surfaced to `11`.
+- **Unmatched monitorings** (link to out-of-scope tender) are counted, not dropped silently.
+- **PU switch:** option-2 (monitored-only) is reachable via the `mode` flag with no schema change; positive rate is recorded in the manifest under both modes.
+
+**Test layers:** invariant (maturity, label honesty) + unit + contract.
+
+**Done when:** milestone **M2** in doc `12` §5.

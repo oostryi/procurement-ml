@@ -89,3 +89,23 @@ Guarantees handed downstream: **no field value reflects information at/after `co
 - **Redacted/partial tenders (from `02`).** Treated as a distinct state: included with available pre-signing fields, missing-due-to-redaction flagged separately from genuinely-absent so `08` doesn't misread redaction as signal.
 - **CPV only at item level (no tender-level field, per `02`); items within a tender carry divergent CPVs.** The item-level membership rule (any item CPV in the UF set) and the derived "main CPV" are centralized here and recorded in the manifest; if the rule proves wrong, only this stage changes, not downstream contracts.
 - **Clock-skew / equal timestamps at the boundary.** Strict `<` is used; ties exactly at `dateSigned` are treated as post-signing (conservative — excludes rather than risks leakage).
+
+---
+
+## 6. Verification & Definition of Done
+
+This stage owns the **point-in-time leakage invariant** — the single most important thing to test, because a leak here is invisible in metrics and silently inflates them. Not yet implemented: the assertions below are written now as `@pytest.mark.skip` contract tests (doc `12` §6) that flip to live coverage when `reconstruction.py` is built.
+
+**Assertions (Definition of Done):**
+- **Strict-before-cutoff selection:** given a tender whose snapshots straddle `contract.dateSigned`, the reconstructed value is the **last snapshot with `dateModified` strictly `<` cutoff**; the post-signing snapshot is excluded. A constructed fixture with a known post-signing value mutation must yield the pre-signing value.
+- **Tie handling:** a snapshot exactly at `dateSigned` is treated as post-signing (excluded).
+- **No leak anywhere:** an assertion sweeps the output and confirms no field value originates from a snapshot at/after the row's `cutoff_date_signed`.
+- **Item-level CPV population rule:** a tender is in-population iff **any** `items[].classification.id` is in the UF-funded set; `tender_main_cpv` = first item's CPV. (There is no tender-level `classification` — Stage 0.)
+- **No-signed-contract rows retained** with null `cutoff_date_signed` and `reached_signing=false` — not silently dropped.
+- **Per-field coverage report** is emitted (fields only ever observed post-cutoff are flagged for `08`).
+- **Contract:** one row per in-scope tender; uniform schema across procedure types; `buyer_code` carried but marked not-a-feature.
+- **Reproducibility:** byte-identical re-run on unchanged inputs + config.
+
+**Test layers:** invariant (leakage) + unit + contract.
+
+**Done when:** milestone **M2** in doc `12` §5.

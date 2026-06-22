@@ -51,3 +51,20 @@ Produces `data/raw/tenders/fetched_date=.../*.parquet` — append-only raw tende
 - **Start-offset miscomputed.** Mitigation: log the resolved start `offset` and the first/last `dateModified` seen; sanity-check the first page is near 2023-01-01.
 - **Long crawl interrupted.** Resumable via committed offset (`03`); no special handling needed.
 - **Detail fetch 404 (deleted/migrated id).** Mark `failed`; retried with capped attempts, then left as `failed` and reported in the run summary rather than blocking the crawl.
+
+---
+
+## 6. Verification & Definition of Done
+
+A thin specialization over `03`, so its DoD focuses on the tender-specific contract: real OCDS payloads and the compound-string cursor. See `12_testing_and_verification.md` §3 for fixtures.
+
+**Assertions (Definition of Done):**
+- **Real-payload round-trip:** a saved production tender fixture (`tender_active.json`) is fetched and persisted into the raw schema; `payload_json` re-parses to the genuine OCDS shape, including `items[].classification.id` and **no** tender-level `classification` (the Stage 0 finding).
+- **Compound-string cursor as TEXT:** the `next_page.offset` (`epoch.seq.ver.hash`) is committed to SQLite and read back uncorrupted.
+- **Start vs resume offset:** the configured `start_offset` (float-epoch for 2023-01-01) is used on the first run; a committed offset takes precedence on resume.
+- **Post-signing modification is kept, not deduplicated:** a later `dateModified` produces a *new* snapshot row — the history `06` needs to detect post-signing mutation.
+- **2023+ bound + sanity:** the resolved start offset and first/last `dateModified` are logged; the first page is near 2023-01-01.
+
+**Test layers:** contract/fixture + unit (`tests/crawlers/test_tenders.py`); shares the integration loop with `03`.
+
+**Done when:** milestone **M1** in doc `12` §5.

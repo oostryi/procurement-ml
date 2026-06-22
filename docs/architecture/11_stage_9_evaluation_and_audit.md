@@ -88,3 +88,21 @@ This closes the loop and provides the evidence to settle the remaining open ques
 - **UF effect confounded by non-retroactive population.** Boundary-stability check + explicit caveat; UF signal not claimed where the regime change confounds it.
 - **Population overreach in communication.** Every headline metric carries the CPV-restricted-population caveat by construction of the report template — the scope statement is not optional.
 - **Sensitive-domain note.** Outputs flag procurements for possible audit; framing as *P(SASU would investigate and confirm)* (not "is corrupt") is required wording in the report to avoid over-claiming about named entities.
+
+---
+
+## 6. Verification & Definition of Done
+
+This stage *is* the project's definition of done: it decides whether the model is good **and good for the right reasons**. Its central gate is the **grouped-buyer generalization test** — the v1 failure made into a pass/fail check. Not yet implemented: assertions are written now as `@pytest.mark.skip` contract tests (doc `12` §6).
+
+**Assertions (Definition of Done):**
+- **Generalization gate (blocking):** the grouped-by-buyer score is compared to the temporal-split score; a drop beyond the agreed tolerance **fails the gate — do not ship** (the model memorized buyer identity). This is the required complement to SHAP, which can miss interaction-based memorization.
+- **Two-pronged memorization audit reported:** both the SHAP-dominance finding (from `10`) and the grouped-buyer drop appear in the report; neither alone is sufficient.
+- **Metric suite:** PR-AUC is the headline, precision@k / decile lift the operating metric; F1 is labelled illustrative-only until a threshold is fixed.
+- **Maturity-aware metrics:** positive-rate-by-maturity is reported alongside every headline number; all test metrics carry the explicit `label_asof` caveat, and the slid-back window is used if Q1-2026 maturity is too low.
+- **Population caveat is structural:** every headline metric carries the CPV-restricted-population disclaimer by construction of the report template.
+- **Required framing wording:** the report states the target as *P(SASU would investigate and confirm a violation)*, never "is corrupt".
+
+**Test layers:** evaluation gate (against held-out temporal + grouped-buyer splits) + report-contract assertions on `evaluation.md` / `metrics.json`.
+
+**Done when:** milestone **M4** in doc `12` §5 — the generalization gate passes and the report carries the maturity + population caveats.

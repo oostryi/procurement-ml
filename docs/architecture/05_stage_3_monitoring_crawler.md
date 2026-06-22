@@ -58,3 +58,20 @@ Produces `data/raw/monitorings/fetched_date=.../*.parquet` — append-only raw m
 - **In-progress monitorings (`active`/`draft`) at crawl time.** Stored; `07` treats them as censored, not as negatives. Re-crawling later captures their resolution as new snapshot rows.
 - **Conclusion present but `violationType` empty, or status/conclusion disagree.** Mitigation: `07` defines a precedence rule (status is authoritative for the binary label; `violationType` is retained for optional multi-label analysis); this stage just preserves both faithfully.
 - **`stopped`/`cancelled` monitorings.** Ambiguous by nature; stored verbatim and resolved explicitly in `07` (default: exclude from the supervised negative set rather than mislabel).
+
+---
+
+## 6. Verification & Definition of Done
+
+Twin of `04` over the audit API; its DoD ensures the label-bearing fields survive verbatim so `07` can assemble labels offline. See `12_testing_and_verification.md` §3.
+
+**Assertions (Definition of Done):**
+- **Real-payload round-trip, both polarities:** `monitoring_addressed.json` (positive) and `monitoring_declined.json` (negative) are fetched and persisted; `payload_json` re-parses with `status`, `conclusion.violationOccurred`, `conclusion.violationType`, `conclusion.datePublished`, and the `tender_id` linkage all intact.
+- **Float cursor as TEXT:** the monitorings `next_page.offset` (a plain float) is stored and read back as TEXT, like the tender cursor.
+- **Correct feed target:** the crawler walks `/api/2.5/monitorings` with `feed=changes`.
+- **No pre-filtering on status:** every discovered id is fetched (status is detail-only); `active`/`draft` in-progress monitorings are stored, not dropped — `07` treats them as censored.
+- **Status trajectory preserved:** re-crawling captures resolution as new snapshot rows; history is not collapsed.
+
+**Test layers:** contract/fixture + unit (`tests/crawlers/test_monitorings.py`); shares the integration loop with `03`.
+
+**Done when:** milestone **M1** in doc `12` §5.

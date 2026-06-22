@@ -91,3 +91,21 @@ Guarantees: **no feature uses post-cutoff information**; **no raw buyer/supplier
 - **High-cardinality CPV.** Reduced to division/group; raw CPV retained only for population logic (`06`), not as a 9000-way categorical.
 - **Encoder fit leaking across split.** Prevented by deferring all fitted encoders to train-only fitting in `09`/`10`; this stage emits only deterministic, fit-free columns plus an encoding plan.
 - **Feature only sparsely observed pre-signing.** Per-feature coverage (from `06`) is checked; features below a coverage floor are flagged for the `10` selection loop rather than silently imputed into noise.
+
+---
+
+## 6. Verification & Definition of Done
+
+This stage carries half of the **buyer-memorization guard** (the other half is the grouped split in `09`/`11`): no raw identity, and reputation as-of *label-publication* time. Not yet implemented: assertions are written now as `@pytest.mark.skip` contract tests (doc `12` §6).
+
+**Assertions (Definition of Done):**
+- **No raw identity in the feature schema:** `buyer_code`/supplier codes are absent from `feature_matrix.parquet`; an explicit assertion over the column list fails if one reappears.
+- **Reputation is label-time as-of:** `buyer_violation_rate_asof` uses only monitorings whose `conclusion.datePublished` is **strictly before** the tender's `ref_time`. A constructed case with a monitoring concluded after `ref_time` must not affect the value — this is the stage's central correctness property.
+- **Cold-start handling:** a buyer with no prior resolved monitorings gets the smoothed global prior and `buyer_prior_resolved_count=0`; never a raw-ID fallback.
+- **No post-cutoff information:** every feature is derived from `06`'s pre-signing fields; per-feature coverage (from `06`) is respected and below-floor features are flagged, not imputed.
+- **Fit-free output:** only deterministic columns are emitted; all fitted encoders are deferred to train-only fitting in `09`/`10` (the matrix carries an encoding plan, not fitted state).
+- **UF proxy caveat:** `uf_funded` is the interim `len(funders)>0` proxy and is flagged as such until the exact UF `scheme`/`id` is confirmed (and the synthetic funder fixture is replaced — doc `12` §3).
+
+**Test layers:** invariant (reputation as-of, no identity) + unit + contract.
+
+**Done when:** milestone **M3** in doc `12` §5.

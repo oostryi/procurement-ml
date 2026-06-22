@@ -74,3 +74,21 @@ Guarantees: strictly temporal split (no cross-boundary leakage); encoders fit on
 - **Buyer appears in both grouped-split sides.** Prevented by partitioning on `buyer_code` at the group level; assertion that train/test buyer sets are disjoint.
 - **Severe class imbalance within a split (few positives in test).** Surfaced in manifest positive rates; `11` chooses imbalance-robust metrics (PR-AUC, precision@k) accordingly; may motivate the slide-back.
 - **Gap period leaks via a feature that spans it (e.g. reputation computed through the gap).** Reputation uses label-publication time continuously, which is correct; but `11` reports gap-period behaviour separately so any contamination is visible.
+
+---
+
+## 6. Verification & Definition of Done
+
+This stage owns the **encoder-train-only** and **buyer-disjointness** invariants — the primary generalization test against memorization. Not yet implemented: assertions are written now as `@pytest.mark.skip` contract tests (doc `12` §6).
+
+**Assertions (Definition of Done):**
+- **Encoders fit on train rows only:** any encoder with fitted state (scalers, vocabularies, smoothed encodings) is fit on train and applied to val/test; asserted by confirming the fitter never sees val/test rows.
+- **Buyer-disjoint grouped split:** the train and held-out-buyer test sets share **no** `buyer_code`; asserted as set-disjointness. This split is the primary memorization probe for `11`.
+- **Temporal ordering with gap:** `train_end < val_start`, the `gap_days` separation is enforced, and `test` is the most recent window; no row crosses its boundary.
+- **No reputation leak across the boundary:** no monitoring with `conclusion.datePublished` inside the val/test period contributes to any *training* row's reputation value (double-guard with `08`).
+- **Maturity reporting:** positive-rate and `immature_label` share are recorded per split in the manifest; if the test window is too immature, the slide-back decision is applied and recorded.
+- **Reproducibility:** identical splits under a fixed `random_seed`.
+
+**Test layers:** invariant (encoder-train-only, buyer-disjoint, boundary) + unit.
+
+**Done when:** milestone **M3** in doc `12` §5.

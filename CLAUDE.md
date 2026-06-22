@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Prozorro Procurement Violation Probability Model (v2)** — a machine-learning pipeline that predicts the probability of procurement violations in Ukrainian government procurement data (Prozorro / SASU). The target is explicitly *P(SASU investigates and confirms a violation)*, not an unobservable truth.
 
-**Current state:** Architecture and specification phase. `docs/architecture/` contains 11 detailed design documents. No source code exists yet. Stage 0 (API exploration) is the gating stage that must complete before any crawler code is written.
+**Current state:** Stages 0–3 implemented and on `main` (Stage 0 recon complete — see `docs/findings.md`; crawler core + tender/monitoring crawlers built and unit-tested). Stages 4–9 (the `pipeline/` modules) are stubs raising `NotImplementedError`; Stage 4 (point-in-time reconstruction) is next. `docs/architecture/` contains 12 design documents (master architecture `01`, stage docs `02`–`11`, and the cross-cutting testing & verification spine `12`).
 
 ## Repository Layout
 
@@ -158,3 +158,14 @@ Read these in order when implementing a stage:
 9. `docs/architecture/09_stage_7_dataset_assembly_and_splits.md` — split design
 10. `docs/architecture/10_stage_8_model_training.md` — training loop
 11. `docs/architecture/11_stage_9_evaluation_and_audit.md` — evaluation suite
+12. `docs/architecture/12_testing_and_verification.md` — cross-cutting testing strategy; read alongside any stage you implement
+
+## Testing & Verification
+
+Verification is a first-class deliverable here — v1 shipped a model that scored well and was wrong (buyer memorization + label leakage), so the leakage and memorization guards must be **asserted**, not assumed. `docs/architecture/12_testing_and_verification.md` is the testing spine; **every stage doc (`02`–`11`) carries a `## 6. Verification & Definition of Done` section** stating that stage's testable invariants and the milestone gate it must pass before it is considered done.
+
+- **Offline & deterministic.** The whole suite replays Stage 0 fixtures (`tests/fixtures/`) — no network, no live API. A test that needs the internet belongs in `scripts/`, not `tests/`.
+- **Five test layers:** unit → contract/fixture → integration → invariant → evaluation-gate (doc `12` §2). A stage carrying a leakage or memorization invariant is not "tested" by a happy-path run alone.
+- **Stubs ship with their tests:** acceptance contracts for the unbuilt stages (4–9) are written as `@pytest.mark.skip` tests that flip to live coverage when the stage is implemented.
+- **Fixture caveat:** `tests/fixtures/tender_signed_with_funders.json` is synthetic — replace with a real UF-funded production payload before finalizing any `funders[]`-dependent logic.
+- **Run:** `make test` (ruff + pytest, offline) or `pytest -q`.

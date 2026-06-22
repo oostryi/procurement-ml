@@ -71,3 +71,19 @@ Produces two durable artefacts consumed by later stages:
 - **Monitoring volume comes back very small.** Not a failure of this stage — it is the *finding*. Mitigation: it directly triggers the option-2 labeling path in `07` before modelling cost is incurred.
 - **UF block absent on plans where expected.** Mitigation: record exact IDs; this becomes a known caveat in `08` and may reduce the usable UF-flag coverage.
 - **Redacted records present with partial bodies.** Mitigation: capture one as a fixture so `06` can be designed to treat partial/redacted records as a distinct state rather than as corrupt data.
+
+---
+
+## 6. Verification & Definition of Done
+
+Stage 0 has no automated tests — it is throwaway recon — but it has the strictest **gate** in the pipeline, because every downstream fixture and assumption rests on it. See `12_testing_and_verification.md` for the testing spine; this stage's DoD is the acceptance checklist plus the durable artefacts it must leave behind.
+
+**Definition of Done (gate to proceed to `03`):**
+- `docs/findings.md` exists and answers every probe-checklist item (§4): cursor + limit mechanics, observed rate behaviour, monitoring shape + `tender_id` linkage, monitoring volume, UF block path + retroactivity, CPV level, label-lag distribution.
+- The status checklist in `findings.md` is fully checked.
+- `tests/fixtures/` contains the **required fixture set** (doc `12` §3): ≥1 violation-found and ≥1 no-violation monitoring, ≥1 (UF/externally-)funded tender, and a generic tender — each saved as a verbatim real payload.
+- Any fixture that could not be captured from production is explicitly flagged as synthetic (current open item: `tender_signed_with_funders.json`).
+
+**Verifies (downstream-facing):** the saved fixtures become the offline substrate for layers 2–3 of every later stage; `tests/test_fixture_contracts.py` asserts they still match the shapes recorded here.
+
+**Done when:** milestone **M0** in doc `12` §5 is satisfied — checklist passed, fixtures saved. (Status: ✅ met 2026-06-21, with the synthetic-funder caveat outstanding.)
