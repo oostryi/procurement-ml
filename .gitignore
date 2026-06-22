@@ -216,3 +216,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project data, models, reports (large / generated artifacts)
+data/raw/
+data/derived/
+models/
+reports/
+*.db
+
+# Stage 0 findings (may contain rate-limit observations; commit manually when ready)
+docs/architecture/findings.md

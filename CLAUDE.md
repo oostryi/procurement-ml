@@ -1,0 +1,160 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+**Prozorro Procurement Violation Probability Model (v2)** — a machine-learning pipeline that predicts the probability of procurement violations in Ukrainian government procurement data (Prozorro / SASU). The target is explicitly *P(SASU investigates and confirms a violation)*, not an unobservable truth.
+
+**Current state:** Architecture and specification phase. `docs/architecture/` contains 11 detailed design documents. No source code exists yet. Stage 0 (API exploration) is the gating stage that must complete before any crawler code is written.
+
+## Repository Layout
+
+```
+procurement-ml/
+├── pyproject.toml                  # dependencies, CLI entry point, tool config
+├── Makefile                        # stage targets with file-existence deps
+├── scripts/
+│   └── stage0_explore.py           # Stage 0 gating recon (run before crawler code)
+├── src/procurement_ml/
+│   ├── cli.py                      # typer app; one command per stage
+│   ├── config.py                   # pydantic config models for all stages
+│   ├── manifest.py                 # lineage manifest writer
+│   ├── core/                       # Stage 1 — shared crawler infrastructure
+│   │   ├── http_client.py          # ApiClient with retry/backoff (only network code)
+│   │   ├── bookkeeping.py          # BookkeepingStore (SQLite; state only, no analytics)
+│   │   ├── snapshot_writer.py      # SnapshotWriter (append-only Parquet)
+│   │   └── feed_walker.py          # crawl() — generic discovery → detail loop
+│   ├── crawlers/                   # Stages 2-3 — thin API specializations
+│   │   ├── tenders.py              # Stage 2
+│   │   └── monitorings.py          # Stage 3
+│   └── pipeline/                   # Stages 4-9 — stubs; implement after Stage 0
+│       ├── reconstruction.py       # Stage 4 — point-in-time base table (DuckDB)
+│       ├── labels.py               # Stage 5 — monitoring status → violation target
+│       ├── features.py             # Stage 6 — feature engineering
+│       ├── splits.py               # Stage 7 — temporal + grouped-buyer splits
+│       ├── training.py             # Stage 8 — gradient boosting + SHAP loop
+│       └── evaluation.py           # Stage 9 — PR-AUC, precision@k, memorization audit
+├── tests/
+│   ├── core/                       # Unit tests for crawler core (real implementations)
+│   │   ├── test_http_client.py
+│   │   ├── test_bookkeeping.py
+│   │   └── test_snapshot_writer.py
+│   ├── crawlers/
+│   └── pipeline/
+├── data/                           # gitignored; created by crawlers at runtime
+│   ├── raw/{tenders,monitorings}/fetched_date=YYYY-MM-DD/part-NNNN.parquet
+│   └── derived/{base_table,labeled_base_table,feature_matrix}.parquet
+│       └── splits/{train,val,test}.parquet
+├── models/                         # gitignored; written by Stage 8
+└── reports/                        # gitignored; written by Stage 9
+```
+
+## Planned Commands
+
+Once implemented, the CLI exposes one command per pipeline stage. All chaining is done via `make`:
+
+```bash
+python -m procurement_ml crawl-tenders        # Stage 2
+python -m procurement_ml crawl-monitorings    # Stage 3
+python -m procurement_ml build-base-table     # Stage 4
+python -m procurement_ml assign-labels        # Stage 5
+python -m procurement_ml build-features       # Stage 6
+python -m procurement_ml make-splits          # Stage 7
+python -m procurement_ml train                # Stage 8
+python -m procurement_ml evaluate             # Stage 9
+```
+
+## Pipeline Architecture
+
+Ten sequential stages (documented in `docs/architecture/`):
+
+| Doc | Stage | Purpose |
+|-----|-------|---------|
+| `02` | 0 — API exploration (gate) | Live recon; produces `findings.md`; blocks all crawler code |
+| `03` | 1 — Crawler core | Shared HTTP client, SQLite bookkeeping, Parquet writer, feed walker |
+| `04` | 2 — Tender crawler | Fetches procurements from Tenders/OCDS API |
+| `05` | 3 — Monitoring crawler | Fetches audit records from Monitoring API |
+| `06` | 4 — Point-in-time reconstruction | Leakage-safe base table; CPV population filter |
+| `07` | 5 — Label assembly | `monitoring_status → violation`; label-maturity / right-censoring model |
+| `08` | 6 — Feature engineering | UF flag, time-aware reputation, deterministic transforms |
+| `09` | 7 — Dataset assembly & splits | Temporal train/val/test + gap + grouped-buyer split |
+| `10` | 8 — Model training | Gradient boosting + iterative SHAP-driven feature selection |
+| `11` | 9 — Evaluation & audit | PR-AUC, precision@k, calibration, buyer-memorization audit |
+
+## APIs
+
+| Stream | Host | Feed endpoint |
+|--------|------|---------------|
+| Tenders | `public-api.prozorro.gov.ua` | `GET /api/2.5/tenders?feed=changes&offset=<compound_string>` |
+| Monitorings | `audit-api.prozorro.gov.ua` | `GET /api/2.5/monitorings?feed=changes&offset=<float>` |
+
+Both share the `feed=changes`/`next_page.offset` cursor idiom with `limit=100`, but the offset *types differ* (confirmed in Stage 0): **tenders return an opaque compound string** (`epoch.seq.ver.hash`), **monitorings a float**. Treat the cursor as an opaque token (stored as TEXT). Feed items are `{id, dateModified}` only — no `status` in either feed (status is detail-only). Sandbox hosts: `public-api-sandbox.prozorro.gov.ua` / `audit-api-sandbox.prozorro.gov.ua`.
+
+## Storage Model
+
+- **SQLite** — crawler bookkeeping only (`crawl_state` + `entity` tables). Never holds analytical data.
+- **Parquet (append-only)** — all analytical data. Each crawl run appends new partitions; existing files are never overwritten.
+  - Raw: `data/raw/{stream}/fetched_date=YYYY-MM-DD/part-{batch}.parquet`
+  - Derived: `data/derived/base_table.parquet`, `labeled_base_table.parquet`, `feature_matrix.parquet`
+  - Splits: `data/derived/splits/{train,val,test}.parquet`
+  - Models: `models/{run_id}/`
+  - Reports: `reports/{run_id}/evaluation.md`
+- **DuckDB** — queries Parquet in-place; no server.
+- **Lineage manifest** — every derived artifact is accompanied by a JSON file recording input partitions, git SHA, config hash, row counts, and build timestamp.
+
+## Parquet Snapshot Schema (raw)
+
+Each row in the raw Parquet files stores:
+
+| column | type | meaning |
+|--------|------|---------|
+| `entity_id` | str | API object id |
+| `date_modified` | str ISO8601 | object's `dateModified` at fetch time |
+| `fetched_at` | str ISO8601 | when this snapshot was written |
+| `payload_json` | str | verbatim raw JSON — never parsed at write time |
+| `source_offset` | str | feed cursor offset for this discovery (opaque token; string even for monitorings' float) |
+
+Structural parsing of `payload_json` is deferred to Stage 4 (point-in-time reconstruction), where it can be done with full population context.
+
+## Cross-Cutting Design Invariants
+
+**Idempotency:** Feed `offset` is committed to SQLite *only after* the batch's details are durably written to Parquet. Re-running any stage with unchanged inputs produces byte-identical output (fixed seeds, sorted writes).
+
+**Leakage prevention:** Point-in-time reconstruction (Stage 4) selects only field values that were present *before* the tender signing timestamp. Reputation features in Stage 6 use an as-of join on `conclusion.datePublished`, not tender time — a prior tender's violation label only counts once its monitoring concluded.
+
+**Buyer memorization guard:** Raw buyer codes are excluded from the feature matrix. Buyer reputation enters only as the leakage-safe rolling aggregate. The grouped-by-buyer split (Stage 7) is the primary generalization test — SHAP alone does not detect memorization hidden in feature interactions.
+
+**Label maturity:** `label_asof` timestamp and `is_label_mature` flag propagate through the pipeline. The test window (most recent quarter) is the least label-mature slice; metrics in Stage 9 carry an explicit label-snapshot-date caveat.
+
+**PU honesty:** Option 1 (all unmonitored = negative) is the default. Option 2 (monitored-only) is a one-flag switch in Stage 5, not a rewrite.
+
+**CPV level:** Stage 0 confirmed there is *no* tender-level `classification` field — CPV exists only at `items[].classification.id`. Population filter is applied at item level (a tender is in-population if *any* item CPV is in the UF-funded set); a derived "main CPV" (first item's classification) is retained as a feature.
+
+## Tech Stack
+
+- Python (synchronous; no async on day one)
+- `requests.Session` for HTTP (retry + exponential backoff with jitter)
+- `sqlite3` (stdlib) for crawler bookkeeping
+- `pyarrow` / `pandas` for Parquet I/O
+- `duckdb` for in-process SQL over Parquet
+- `pydantic` for typed stage config (serialized into lineage manifests)
+- `typer` or `argparse` for CLI
+- `xgboost` / `lightgbm` / `catboost` for gradient boosting
+- `shap` for feature importance and iterative selection loop
+
+## Architecture Documents
+
+Read these in order when implementing a stage:
+
+1. `docs/architecture/01_project_critique_and_architecture.md` — master DAG, storage model, cross-cutting conventions
+2. `docs/architecture/02_stage_0_api_exploration.md` — recon gating criteria (read before any crawler work)
+3. `docs/architecture/03_stage_1_crawler_core.md` — SQLite schema, HTTP client, Parquet writer, feed walker pseudocode
+4. `docs/architecture/04_stage_2_tender_crawler.md` — tender-specific specialization
+5. `docs/architecture/05_stage_3_monitoring_crawler.md` — monitoring-specific specialization
+6. `docs/architecture/06_stage_4_point_in_time_reconstruction.md` — leakage-safe base table
+7. `docs/architecture/07_stage_5_label_assembly.md` — monitoring status → violation label
+8. `docs/architecture/08_stage_6_feature_engineering.md` — feature contracts
+9. `docs/architecture/09_stage_7_dataset_assembly_and_splits.md` — split design
+10. `docs/architecture/10_stage_8_model_training.md` — training loop
+11. `docs/architecture/11_stage_9_evaluation_and_audit.md` — evaluation suite
