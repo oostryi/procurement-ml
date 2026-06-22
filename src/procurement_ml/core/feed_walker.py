@@ -15,14 +15,21 @@ def crawl(
     stream: str,
     feed_path: str,
     parse_detail: Callable[[dict], dict] | None = None,
+    start_offset: str | None = None,
 ) -> None:
     """Generic two-stage discovery → detail feed walker.
 
     Offset is committed to SQLite only after each batch's details are
     durably written to Parquet, guaranteeing resume-without-gaps if the
     process dies mid-batch (at most one batch is reprocessed, never skipped).
+
+    start_offset: used only when there is no committed offset (first run).
+    For tenders this should be the float-epoch string for 2023-01-01 so the
+    crawler does not walk the entire pre-2023 history.
     """
     offset = store.get_offset(stream)
+    if offset is None:
+        offset = start_offset
     params: dict = {"feed": "changes", "limit": 100}
     if offset is not None:
         params["offset"] = offset

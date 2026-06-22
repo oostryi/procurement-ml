@@ -29,11 +29,15 @@ class ApiClient:
             self._throttle()
             try:
                 resp = self._session.get(url, params=params, timeout=self.timeout)
-                if resp.status_code in (429, 503):
+                if resp.status_code == 429:
                     retry_after = float(resp.headers.get("Retry-After", 2**attempt))
                     time.sleep(retry_after + random.uniform(0, 1))
                     continue
-                resp.raise_for_status()
+                if resp.status_code >= 500:
+                    time.sleep(min(60, 2**attempt) + random.uniform(0, 1))
+                    continue
+                if resp.status_code >= 400:
+                    raise FetchError(f"GET {url} returned {resp.status_code} (not retried)")
                 return resp.json()
             except requests.RequestException as exc:
                 if attempt == self.max_retries - 1:

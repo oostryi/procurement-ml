@@ -17,6 +17,9 @@ class TenderCrawlerConfig(CrawlerConfig):
     feed_path: str = "/api/2.5/tenders"
     db_path: Path = Path("data/raw/tenders.db")
     raw_dir: Path = Path("data/raw/tenders")
+    # Float-epoch for 2023-01-01T00:00:00Z; used only on the first run (no committed offset).
+    # The API returns a compound-string cursor after the first page, which is stored as TEXT.
+    start_offset: str = "1672531200.0"
 
 
 class MonitoringCrawlerConfig(CrawlerConfig):

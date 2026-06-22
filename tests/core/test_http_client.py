@@ -49,6 +49,27 @@ def test_get_json_retries_on_429(monkeypatch):
     assert call_count == 2
 
 
+def test_get_json_does_not_retry_on_404(monkeypatch):
+    client = ApiClient("https://example.com", max_retries=3)
+
+    not_found = MagicMock()
+    not_found.status_code = 404
+
+    call_count = 0
+
+    def fake_get(*args, **kwargs):
+        nonlocal call_count
+        call_count += 1
+        return not_found
+
+    monkeypatch.setattr(client, "_throttle", lambda: None)
+    with patch.object(client._session, "get", side_effect=fake_get):
+        with pytest.raises(FetchError):
+            client.get_json("/api/missing")
+
+    assert call_count == 1  # must not retry
+
+
 def test_get_json_retries_on_5xx(monkeypatch):
     client = ApiClient("https://example.com", max_retries=3)
 

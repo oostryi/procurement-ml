@@ -11,5 +11,5 @@ def run(config: TenderCrawlerConfig) -> None:
     client = ApiClient(config.base_url, config.min_interval_s, config.max_retries)
     store = BookkeepingStore(config.db_path)
     with SnapshotWriter(config.raw_dir, STREAM) as writer:
-        crawl(client, store, writer, STREAM, config.feed_path)
+        crawl(client, store, writer, STREAM, config.feed_path, start_offset=config.start_offset)
     store.close()
