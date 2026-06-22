@@ -54,8 +54,10 @@ def crawl(
 
         nxt = page.get("next_page", {}).get("offset")
         if nxt is None:
+            log.warning("stream=%s next_page.offset absent mid-feed; halting without commit", stream)
             break
 
+        writer.flush()  # durable before the offset is committed; crash here re-processes batch, never skips
         store.commit_offset(stream, str(nxt))
         params["offset"] = nxt
         log.info("stream=%s offset=%s batch=%d", stream, nxt, len(items))

@@ -17,8 +17,8 @@ def test_offset_none_on_fresh_store(store):
 
 
 def test_commit_and_get_offset(store):
-    store.commit_offset("tenders", 1234.5)
-    assert store.get_offset("tenders") == pytest.approx(1234.5)
+    store.commit_offset("tenders", "1234.5")
+    assert store.get_offset("tenders") == "1234.5"
 
 
 def test_upsert_entity_and_pending(store):
@@ -44,3 +44,9 @@ def test_older_date_does_not_requeue(store):
     store.mark_fetched("tenders", "abc")
     store.upsert_entity("tenders", "abc", "2024-01-01T00:00:00")
     assert "abc" not in store.pending("tenders")
+
+
+def test_mark_failed_included_in_pending(store):
+    store.upsert_entity("tenders", "abc", "2024-01-01T00:00:00")
+    store.mark_failed("tenders", "abc")
+    assert "abc" in store.pending("tenders")

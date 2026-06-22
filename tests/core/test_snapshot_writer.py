@@ -6,7 +6,7 @@ from procurement_ml.core.snapshot_writer import SnapshotWriter
 
 def test_flush_writes_parquet(tmp_path):
     writer = SnapshotWriter(tmp_path / "raw", "tenders")
-    writer.append("id1", "2024-01-01T00:00:00", {"field": "value"}, "100"0.0"")
+    writer.append("id1", "2024-01-01T00:00:00", {"field": "value"}, "1704067200.0")
     writer.flush()
 
     files = list((tmp_path / "raw").rglob("*.parquet"))

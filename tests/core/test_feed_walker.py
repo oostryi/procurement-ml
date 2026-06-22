@@ -1,0 +1,153 @@
+from unittest.mock import patch
+
+import pyarrow.parquet as pq
+import pytest
+
+from procurement_ml.core.bookkeeping import BookkeepingStore
+from procurement_ml.core.feed_walker import crawl
+from procurement_ml.core.http_client import ApiClient, FetchError
+from procurement_ml.core.snapshot_writer import SnapshotWriter
+
+
+@pytest.fixture
+def store(tmp_path):
+    s = BookkeepingStore(tmp_path / "test.db")
+    yield s
+    s.close()
+
+
+def _client():
+    return ApiClient("https://example.com")
+
+
+def test_crawl_happy_path(tmp_path, store):
+    """Single page with one entity: Parquet written, offset committed."""
+    responses = [
+        {"data": [{"id": "id1", "dateModified": "2024-01-01T00:00:00"}],
+         "next_page": {"offset": "epoch.1.0.abc"}},
+        {"data": {"id": "id1", "dateModified": "2024-01-01T00:00:00", "status": "active"}},
+        {"data": []},
+    ]
+    client = _client()
+    with patch.object(client, "get_json", side_effect=responses):
+        with SnapshotWriter(tmp_path / "raw", "tenders", batch_size=500) as writer:
+            crawl(client, store, writer, "tenders", "/api/2.5/tenders")
+
+    files = list((tmp_path / "raw").rglob("*.parquet"))
+    assert len(files) == 1
+    table = pq.read_table(files[0])
+    assert table.num_rows == 1
+    assert table.column("entity_id").to_pylist() == ["id1"]
+    assert store.get_offset("tenders") == "epoch.1.0.abc"
+
+
+def test_crawl_end_of_feed_no_commit(tmp_path, store):
+    """Feed returns empty data immediately; no offset committed."""
+    client = _client()
+    with patch.object(client, "get_json", return_value={"data": []}):
+        with SnapshotWriter(tmp_path / "raw", "tenders") as writer:
+            crawl(client, store, writer, "tenders", "/api/2.5/tenders")
+
+    assert store.get_offset("tenders") is None
+
+
+def test_crawl_resumes_from_committed_offset(tmp_path, store):
+    """On second run, crawl starts from the last committed offset."""
+    store.commit_offset("tenders", "epoch.5.0.xyz")
+    seen_params = []
+
+    def capture(path, params=None):
+        seen_params.append(params)
+        return {"data": []}
+
+    client = _client()
+    with patch.object(client, "get_json", side_effect=capture):
+        with SnapshotWriter(tmp_path / "raw", "tenders") as writer:
+            crawl(client, store, writer, "tenders", "/api/2.5/tenders")
+
+    assert seen_params[0]["offset"] == "epoch.5.0.xyz"
+
+
+def test_crawl_failed_entity_retried_next_run(tmp_path, store):
+    """An entity that failed on one run appears in pending() and gets a second attempt."""
+    run1_responses = [
+        {"data": [{"id": "id1", "dateModified": "2024-01-01T00:00:00"}],
+         "next_page": {"offset": "epoch.1.0.abc"}},
+        FetchError("network error"),  # detail fetch fails
+        {"data": []},
+    ]
+    client = _client()
+    with patch.object(client, "get_json", side_effect=run1_responses):
+        with SnapshotWriter(tmp_path / "raw", "tenders") as writer:
+            crawl(client, store, writer, "tenders", "/api/2.5/tenders")
+
+    assert "id1" in store.pending("tenders")
+
+    run2_responses = [
+        {"data": [{"id": "id1", "dateModified": "2024-01-01T00:00:00"}],
+         "next_page": {"offset": "epoch.1.0.abc"}},
+        {"data": {"id": "id1", "dateModified": "2024-01-01T00:00:00"}},
+        {"data": []},
+    ]
+    with patch.object(client, "get_json", side_effect=run2_responses):
+        with SnapshotWriter(tmp_path / "raw", "tenders") as writer:
+            crawl(client, store, writer, "tenders", "/api/2.5/tenders")
+
+    assert "id1" not in store.pending("tenders")
+    files = list((tmp_path / "raw").rglob("*.parquet"))
+    assert len(files) >= 1
+
+
+def test_crawl_newer_date_modified_refetches(tmp_path, store):
+    """An entity that was fetched re-enters pending when feed shows a newer dateModified."""
+    store.upsert_entity("tenders", "id1", "2024-01-01T00:00:00")
+    store.mark_fetched("tenders", "id1")
+
+    responses = [
+        {"data": [{"id": "id1", "dateModified": "2024-06-01T00:00:00"}],
+         "next_page": {"offset": "epoch.2.0.def"}},
+        {"data": {"id": "id1", "dateModified": "2024-06-01T00:00:00"}},
+        {"data": []},
+    ]
+    client = _client()
+    with patch.object(client, "get_json", side_effect=responses):
+        with SnapshotWriter(tmp_path / "raw", "tenders", batch_size=500) as writer:
+            crawl(client, store, writer, "tenders", "/api/2.5/tenders")
+
+    files = list((tmp_path / "raw").rglob("*.parquet"))
+    assert len(files) == 1
+    assert store.get_offset("tenders") == "epoch.2.0.def"
+
+
+def test_crawl_parquet_flushed_before_offset_commit(tmp_path, store):
+    """Parquet is flushed before the SQLite offset commit (idempotency invariant)."""
+    flush_order = []
+    responses = [
+        {"data": [{"id": "id1", "dateModified": "2024-01-01T00:00:00"}],
+         "next_page": {"offset": "epoch.1.0.abc"}},
+        {"data": {"id": "id1", "dateModified": "2024-01-01T00:00:00"}},
+        {"data": []},
+    ]
+    client = _client()
+
+    real_writer = SnapshotWriter(tmp_path / "raw", "tenders", batch_size=500)
+
+    original_flush = real_writer.flush
+    original_commit = store.commit_offset
+
+    def spy_flush():
+        flush_order.append("flush")
+        original_flush()
+
+    def spy_commit(stream, offset):
+        flush_order.append("commit")
+        original_commit(stream, offset)
+
+    real_writer.flush = spy_flush
+    store.commit_offset = spy_commit
+
+    with patch.object(client, "get_json", side_effect=responses):
+        with real_writer as writer:
+            crawl(client, store, writer, "tenders", "/api/2.5/tenders")
+
+    assert flush_order.index("flush") < flush_order.index("commit")

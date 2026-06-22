@@ -30,8 +30,8 @@ class ReconstructionConfig(BaseModel):
     tenders_dir: Path = Path("data/raw/tenders")
     monitorings_dir: Path = Path("data/raw/monitorings")
     output_path: Path = Path("data/derived/base_table.parquet")
-    # CPV filter applied at tender-level main classification (not item/lot)
-    cpv_level: str = "tender"
+    # CPV filter applied at item level (Stage 0 confirmed no tender-level classification field)
+    cpv_level: str = "item"
 
 
 class LabelConfig(BaseModel):

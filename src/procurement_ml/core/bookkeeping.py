@@ -53,7 +53,7 @@ class BookkeepingStore:
 
     def pending(self, stream: str) -> list[str]:
         rows = self._conn.execute(
-            "SELECT entity_id FROM entity WHERE stream=? AND fetch_status='discovered'",
+            "SELECT entity_id FROM entity WHERE stream=? AND fetch_status IN ('discovered', 'failed')",
             (stream,),
         ).fetchall()
         return [r[0] for r in rows]
