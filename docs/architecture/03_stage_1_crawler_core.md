@@ -6,7 +6,7 @@
 
 ## 1. Phase Objective & Scope
 
-Provide the shared, API-agnostic crawler machinery: an HTTP client with retry/backoff and throttling, a SQLite bookkeeping store, an append-only Parquet snapshot writer, and a generic two-stage **feed walker** (discovery cursor → detail fetch) that both APIs instantiate. Because both Prozorro APIs share the identical `feed=changes` + float-`offset` idiom (confirmed in `02`), this core does ~90% of the work and the two crawlers are thin specializations.
+Provide the shared, API-agnostic crawler machinery: an HTTP client with retry/backoff and throttling, a SQLite bookkeeping store, an append-only Parquet snapshot writer, and a generic two-stage **feed walker** (discovery cursor → detail fetch) that both APIs instantiate. Both Prozorro APIs share the `feed=changes` cursor idiom, but `02` found the offset *types differ* — tenders return an **opaque compound string** (`epoch.seq.ver.hash`), monitorings a **float**. The core therefore treats the cursor as an **opaque token** (stored/compared as text, passed back verbatim), which keeps the two crawlers thin specializations and lets this core do ~90% of the work.
 
 **In scope:** transport, resumable cursor bookkeeping, durable raw storage, retry/backoff, the discovery/detail loop abstraction, idempotency guarantees.
 **Out of scope:** API-specific endpoints, object-shape parsing, label/feature semantics. No analytical transformation — raw payloads are stored faithfully.
@@ -17,7 +17,7 @@ Provide the shared, API-agnostic crawler machinery: an HTTP client with retry/ba
 
 ## 2. Upstream Dependencies & Data Contracts
 
-**Upstream:** `02` findings — confirmed cursor/limit mechanics, observed rate behaviour (sets default throttle), confirmed feed item shape. **Inputs:** API base host, endpoint path, and a per-record `parse_detail` callback supplied by the calling crawler.
+**Upstream:** `02` findings — confirmed cursor/limit mechanics (opaque-string offset for tenders, float for monitorings), observed rate behaviour (no throttling seen; `0.2 s` min-interval confirmed safe), and confirmed feed item shape (`{id, dateModified}` only — no `status` in either feed). **Inputs:** API base host, endpoint path, and a per-record `parse_detail` callback supplied by the calling crawler.
 
 ---
 
@@ -29,7 +29,7 @@ Provide the shared, API-agnostic crawler machinery: an HTTP client with retry/ba
 -- one row per crawler stream (e.g. 'tenders', 'monitorings')
 CREATE TABLE crawl_state (
     stream        TEXT PRIMARY KEY,
-    last_offset   REAL,            -- last committed feed cursor (float epoch)
+    last_offset   TEXT,            -- last committed feed cursor; opaque token (compound string for tenders, float-as-text for monitorings) — see 02 findings
     updated_at    TEXT
 );
 
@@ -50,7 +50,7 @@ The feed reliably surfaces a record again whenever it changes (its `dateModified
 
 ### 3.2 HTTP client
 
-Thin wrapper over `requests.Session` (keep-alive, default headers). Responsibilities: timeouts (connect + read), retry with exponential backoff + jitter on `429`/`5xx`/connection errors, honour `Retry-After` if present, and a global minimum inter-request interval (token-bucket or simple sleep) seeded from `02`'s observed-rate finding. Conservative defaults until proven safe to raise:
+Thin wrapper over `requests.Session` (keep-alive, default headers). Responsibilities: timeouts (connect + read), retry with exponential backoff + jitter on `429`/`5xx`/connection errors, honour `Retry-After` if present, and a global minimum inter-request interval (token-bucket or simple sleep) seeded from `02`'s observed-rate finding (`02` saw no throttling and no `Retry-After`; `min_interval=0.2 s` confirmed safe — raise only after profiling). Conservative defaults:
 
 ```python
 class ApiClient:
@@ -78,7 +78,7 @@ Each row stores the **whole raw object** plus minimal envelope columns, so nothi
 | `date_modified` | str (ISO8601) | object's `dateModified` at fetch time |
 | `fetched_at` | str (ISO8601) | when this snapshot row was written |
 | `payload_json` | str | the full raw JSON object, verbatim |
-| `source_offset` | float | feed offset the discovery came from |
+| `source_offset` | str | feed offset the discovery came from (opaque token; stored as string even for monitorings' float, per `02`) |
 
 Writing the raw payload as a JSON string (rather than exploding into typed columns) is deliberate: schemas differ by procedure type and evolve, so we defer all structural parsing to `06`, where it can be done with full population context. Batches are written in sorted `entity_id` order for reproducibility.
 
@@ -92,8 +92,8 @@ def crawl(client, store, stream, feed_path, parse_detail):
                                {"feed": "changes", "offset": offset, "limit": 100})
         for item in page["data"]:
             store.upsert_entity(stream, item["id"], item["dateModified"])  # discovery
-        nxt = page.get("next_page", {}).get("offset")
-        if nxt is None or not page["data"]:
+        nxt = page.get("next_page", {}).get("offset")   # opaque token, passed back verbatim
+        if not page["data"]:                              # 02: at feed end `data` is [] but `next_page` STILL echoes back — terminate on empty data, NOT on a null cursor
             break
         # detail-fetch the batch we just discovered, then commit offset
         for eid in store.pending(stream):

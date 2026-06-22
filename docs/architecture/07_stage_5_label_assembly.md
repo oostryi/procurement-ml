@@ -15,7 +15,7 @@ Join monitoring conclusions onto the leakage-safe base table and construct the s
 
 ## 2. Upstream Dependencies & Data Contracts
 
-**Upstream:** `06` base table (one row per in-scope tender, with `tender_id`, `cutoff_date_signed`, `buyer_code`) and `05` raw monitoring snapshots (status trajectory, `conclusion.violationType`, `conclusion.datePublished`, tender-linkage field). **Inputs:** the resolved monitoring status semantics and tender-linkage field from `02`.
+**Upstream:** `06` base table (one row per in-scope tender, with `tender_id`, `cutoff_date_signed`, `buyer_code`) and `05` raw monitoring snapshots (status trajectory, `conclusion.violationOccurred`, `conclusion.violationType`, `conclusion.datePublished`, the `tender_id` linkage field). **Inputs:** the monitoring status semantics and the linkage field name (`tender_id`), both confirmed in `02`.
 
 ---
 
@@ -32,7 +32,7 @@ censored  (not yet resolved) : status in {active, draft}
 ambiguous                    : status in {stopped, cancelled}   -> excluded from supervised set
 ```
 
-A tender may have multiple monitorings; resolution precedence: **any resolved-positive ⇒ positive**; else any resolved-negative ⇒ monitored-clean; else censored. `conclusion.violationType` is retained (non-empty ⇒ corroborates positive) but **status is authoritative** for the binary target to avoid status/conclusion disagreement ambiguity.
+A tender may have multiple monitorings; resolution precedence: **any resolved-positive ⇒ positive**; else any resolved-negative ⇒ monitored-clean; else censored. `02` confirmed the `conclusion` block carries `violationOccurred` (bool) and `violationType` (array), which align with the terminal status (`addressed`/`completed` ⇒ `violationOccurred=true`); both are retained as corroboration, but **status remains authoritative** for the binary target to avoid status/conclusion disagreement ambiguity.
 
 ### 3.2 The three populations and the target
 
@@ -48,7 +48,7 @@ monitoring_status ∈ {monitored_violation, monitored_clean, never_monitored, ce
 
 ### 3.3 Label maturity / right-censoring (the addition your spec leaves open)
 
-"Never monitored ⇒ 0" is **not stationary in time.** A monitoring is published well after the tender (`02`'s lag distribution quantifies how long). So a recent tender labelled `never_monitored` may simply be *not yet monitored*, not cleared. Two mechanisms:
+"Never monitored ⇒ 0" is **not stationary in time.** A monitoring is published well after the tender (`02` confirmed `conclusion.datePublished` is the publication anchor; its lag distribution is computed from crawled data). So a recent tender labelled `never_monitored` may simply be *not yet monitored*, not cleared. Two mechanisms:
 
 1. **`label_asof` timestamp.** Every label is stamped with the monitoring-snapshot date it was computed from. Labels are a function of *what was known by* `label_asof`, never of future monitorings. This makes the label reproducible and prevents future-monitoring leakage into past tenders.
 2. **Maturity flag.** Each tender gets `label_maturity_days = label_asof − cutoff_date_signed`. Tenders whose maturity is below the bulk of `02`'s observed lag distribution are flagged `immature_label=true`. `09` uses this to reason about the most-recent test window (which is structurally the least mature) and `11` reports positive-rate-by-maturity so a metric shift can be attributed to censoring rather than model skill.

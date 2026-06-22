@@ -15,13 +15,13 @@ Retrieve all monitoring (audit) records from the Audit/Monitoring API, preservin
 
 ## 2. Upstream Dependencies & Data Contracts
 
-**Upstream:** `03` core and `02` findings (confirmed monitoring shape, tender-linkage field name, conclusion path, status semantics, real volume). **Inputs:** production host `audit-api.prozorro.gov.ua`, path `/api/2.5/monitorings`.
+**Upstream:** `03` core and `02` findings (confirmed monitoring shape; tender-linkage field name = **`tender_id`**; conclusion path incl. `violationOccurred`; status semantics; **float** offset, unlike tenders). **Inputs:** production host `audit-api.prozorro.gov.ua`, path `/api/2.5/monitorings`.
 
 ---
 
 ## 3. Architectural & Technical Design
 
-**Stream name:** `monitorings`. Reuses the identical feed walker — same `feed=changes` + float-`offset` cursor. Volume is small (monitorings are rare relative to tenders), so this crawl is fast and the synchronous design is comfortably sufficient.
+**Stream name:** `monitorings`. Reuses the feed walker — same `feed=changes` idiom; `02` confirmed the offset here is a plain **float** (the tenders stream differs — opaque compound string — but the core treats both as opaque tokens). The feed item shape is `{id, dateModified}` only — **`status` is not in the feed**, so discovery accepts every id and status filtering is deferred to the detail payload / `07`. Volume is small (monitorings are rare relative to tenders), so this crawl is fast and the synchronous design is comfortably sufficient.
 
 **Fields that must survive verbatim (captured by storing the whole object):**
 - `id`, `dateModified`, human-readable `monitoring_id`.
@@ -36,8 +36,8 @@ Retrieve all monitoring (audit) records from the Audit/Monitoring API, preservin
   | `active` / `draft` | in progress | not-yet-resolved (exclude or treat as censored) |
   | `stopped` / `cancelled` | halted / archived | ambiguous (handle explicitly in `07`) |
 
-- `conclusion` — including `conclusion.violationType` (enum array: e.g. `corruptionAwarded`, `useProceduresNotByLaw`, `rejectionOfBidsNotByLaw`, `contractsWithoutProcurement`, `other`, …) and `conclusion.datePublished` (the best "violation determined at" timestamp — anchors label-maturity modelling in `07`/`09`).
-- The **tender linkage field** (`tender_id` / `tenderId` — exact name fixed by `02`). This is the join key to the tender base table; without it the monitoring is unlabelable to a procurement.
+- `conclusion` — confirmed fields (`02`): `conclusion.violationOccurred` (bool — corroborates the binary label), `conclusion.violationType` (enum array: e.g. `corruptionDescription`, `corruptionAwarded`, `useProceduresNotByLaw`, …), `conclusion.datePublished` (the **`label_asof`** anchor — best "violation determined at" timestamp; drives label-maturity modelling in `07`/`09`), and `conclusion.date` (the SASU audit-conclusion date, *distinct* from `datePublished`). The separate `decision.datePublished` marks when SASU *started* monitoring.
+- The **tender linkage field** — `02` confirmed the exact name is **`tender_id`** (snake_case, holding the tender UUID). This is the join key to the tender base table; without it the monitoring is unlabelable to a procurement.
 - `reasons` (indicator/authorities/media/fiscal/public) and `procuringStages` (planning/awarding/contracting) — retained; useful as audit-context and for diagnosing selection bias, not as model features (they describe the monitoring, not the tender pre-signing).
 - `monitoringPeriod`, `eliminationPeriod` — timing context.
 

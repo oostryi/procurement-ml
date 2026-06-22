@@ -15,7 +15,7 @@ Transform the append-only raw tender snapshots into a single **as-of base table*
 
 ## 2. Upstream Dependencies & Data Contracts
 
-**Upstream:** `04` raw tender snapshots (append-only Parquet; each modification is a distinct row with its own `dateModified`; `payload_json` verbatim) and `02` findings (CPV level decision, redaction handling, `contracts[].dateSigned` path). **Engine:** DuckDB queried directly against the Parquet files — no database server (per storage strategy).
+**Upstream:** `04` raw tender snapshots (append-only Parquet; each modification is a distinct row with its own `dateModified`; `payload_json` verbatim) and `02` findings (**CPV is item-level only — no tender-level `classification` field**; UF signal is the tender's `funders[]` array; redaction handling; `contracts[].dateSigned` path). **Engine:** DuckDB queried directly against the Parquet files — no database server (per storage strategy).
 
 ---
 
@@ -57,9 +57,9 @@ Then pivot back to one row per tender. Fields whose only observations are *at or
 
 Different `procurementMethodType`s expose different fields. The base table is the **union** of relevant fields, nulls where a procedure type doesn't carry one (a true "not applicable", distinguished from "present-but-empty" where the API allows it). Typing/normalisation (dates → timestamps, amounts → decimal + currency, CPV strings normalised) happens here, deterministically. Buyer code is normalised but **carried through only as an identifier for the reputation aggregate in `08`**, never exposed as a model feature.
 
-### 3.5 CPV population restriction (definition fixed)
+### 3.5 CPV population restriction (definition fixed by `02`)
 
-Per the critique, "CPV codes funded by UF at least once" is applied at a **single, documented level: the tender main `classification.id`** (the decision input comes from `02`'s CPV-cardinality probe). Item-level CPVs are *retained as columns* for `08` to use as features, but the population membership test uses the tender main classification consistently. The UF-funded-CPV set itself is derived once (from plans carrying the UF block) and stored as a small reference list with its own manifest. Consequence documented for `11`: all model claims apply to the tender-main-CPV-restricted population.
+`02` resolved the ambiguity decisively: **there is no tender-level `classification` field** — CPV exists only at `items[].classification.id` (ДК021 scheme). The "CPV codes funded by UF at least once" restriction is therefore applied at **item level**: a tender is **in-population if *any* of its items' `classification.id` is in the UF-funded-CPV set**, evaluated over the leakage-safe pre-signing item set. A derived **"main CPV" = the first item's `classification.id`** is retained (`tender_main_cpv`) for convenience and as a feature anchor; all item CPVs are retained as columns for `08`. The UF-funded-CPV set itself is derived once from tenders carrying a non-empty **`funders[]`** array (the confirmed UF signal — exact funder `scheme`/`id` pending a production search, interim proxy `len(funders)>0`) by collecting their item CPVs, and stored as a small reference list with its own manifest. Consequence documented for `11`: all model claims apply to this item-CPV-restricted population.
 
 ---
 
@@ -73,7 +73,7 @@ Produces `data/derived/base_table.parquet` + manifest: **one row per in-scope te
 | `cutoff_date_signed` | the leakage boundary (null if `reached_signing=false`) |
 | `reached_signing` | bool |
 | `buyer_code` | carried for reputation only; **not** a model feature |
-| `tender_main_cpv` | population key |
+| `tender_main_cpv` | derived "main" CPV = first item's `classification.id` (population test uses *any* item CPV) |
 | `<observed pre-signing fields…>` | last-known-before-cutoff values |
 
 Guarantees handed downstream: **no field value reflects information at/after `contract.dateSigned`**; population is CPV-restricted by a single consistent rule; schema is uniform across procedure types; one row per tender. `07` joins labels onto this; `08` derives features from it.
@@ -87,5 +87,5 @@ Guarantees handed downstream: **no field value reflects information at/after `co
 - **Multiple contracts / re-signings.** Default: earliest `dateSigned`; documented and revisited if `02`/`08` shows multi-contract tenders are common and material.
 - **Field only ever observed at/after cutoff.** Correctly excluded (it is post-signing). Logged in a per-field coverage report so `08` knows true availability.
 - **Redacted/partial tenders (from `02`).** Treated as a distinct state: included with available pre-signing fields, missing-due-to-redaction flagged separately from genuinely-absent so `08` doesn't misread redaction as signal.
-- **CPV cardinality surprise (tender vs item divergence high).** The level decision is centralized here and recorded in the manifest; if the chosen level proves wrong, only this stage changes, not downstream contracts.
+- **CPV only at item level (no tender-level field, per `02`); items within a tender carry divergent CPVs.** The item-level membership rule (any item CPV in the UF set) and the derived "main CPV" are centralized here and recorded in the manifest; if the rule proves wrong, only this stage changes, not downstream contracts.
 - **Clock-skew / equal timestamps at the boundary.** Strict `<` is used; ties exactly at `dateSigned` are treated as post-signing (conservative — excludes rather than risks leakage).

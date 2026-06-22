@@ -15,13 +15,13 @@ Retrieve all procurement (tender) records from 2023 onward via the Tenders/OCDS 
 
 ## 2. Upstream Dependencies & Data Contracts
 
-**Upstream:** `03` core (`ApiClient`, `crawl`, `SnapshotWriter`, `BookkeepingStore`) and `02` findings (confirmed cursor mechanics, full tender object shape, redaction behaviour, `limit` max). **Inputs:** production host `public-api.prozorro.gov.ua`, path `/api/2.5/tenders`.
+**Upstream:** `03` core (`ApiClient`, `crawl`, `SnapshotWriter`, `BookkeepingStore`) and `02` findings (cursor mechanics — tenders return an **opaque compound-string** offset; full tender object shape; redaction behaviour; `limit` max). **Inputs:** production host `public-api.prozorro.gov.ua`, path `/api/2.5/tenders`.
 
 ---
 
 ## 3. Architectural & Technical Design
 
-**Stream name:** `tenders`. **Bounding to 2023+:** the feed is ordered by `dateModified`, so the crawl starts from the float `offset` corresponding to `2023-01-01` (derive it once via the feed's epoch cursor; record it in config). Note the subtlety: a *pre-2023* tender that was modified after 2023-01-01 will surface in this window. That is acceptable and in fact desirable — the population/time filtering is `06`'s job and should see them; the crawler's only temporal job is to not walk the entire pre-2023 history needlessly.
+**Stream name:** `tenders`. **Bounding to 2023+:** the feed is ordered by `dateModified`. The crawl issues its *first* request with a plain float epoch `offset` for `2023-01-01`; the API then returns an **opaque compound-string** `next_page.offset` (`epoch.seq.ver.hash`, per `02`) which is passed back verbatim thereafter and stored as text in bookkeeping (`03`). Record the resolved start epoch in config. Note the subtlety: a *pre-2023* tender that was modified after 2023-01-01 will surface in this window. That is acceptable and in fact desirable — the population/time filtering is `06`'s job and should see them; the crawler's only temporal job is to not walk the entire pre-2023 history needlessly.
 
 **Discovery → detail:** `parse_detail` is essentially the identity envelope from `03` — it wraps the raw object as `payload_json` and pulls out `entity_id`, `date_modified` for the envelope columns. No field selection or coercion happens here.
 
@@ -29,9 +29,9 @@ Retrieve all procurement (tender) records from 2023 onward via the Tenders/OCDS 
 - `id`, `dateModified`, `tenderID` (human-readable), `status` (lifecycle).
 - `contracts[].dateSigned` — the leakage cutoff anchor for `06`. Absence means not-yet-signed; presence is the point-in-time boundary.
 - `procurementMethodType`, `mainProcurementCategory` — drive schema variation (`06` must handle per-type field differences).
-- `items[].classification.id` and tender-level `classification.id` — CPV at item vs tender level (`06`/`08`).
+- `items[].classification.id` — CPV. **`02` confirmed there is *no* tender-level `classification` field**; CPV lives only at item level, so `06`/`08` must derive any "main" CPV from the items.
 - `procuringEntity.identifier.id` — buyer code (~30k unique; used *only* via reputation aggregate in `08`, never raw).
-- `planID` / plan linkage — needed for the UF-block join in `08` (exact field confirmed in `02`).
+- `funders[]` — the Ukraine-Facility / external-funding signal. **`02` confirmed UF funding is carried by a `funders[]` array on the *tender* object** (each entry has `name_en` and `identifier.{scheme,id}`), *not* a "Plan of Ukraine" block on the plan — so `08` reads it directly with no plan→tender join. (`planID` is still captured for lineage.)
 
 **Volume handling:** tenders are high-volume. Keep synchronous; rely on resumability so a multi-hour crawl can be stopped/resumed freely. Profile before optimizing.
 

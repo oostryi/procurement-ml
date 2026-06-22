@@ -1,6 +1,6 @@
 # 02 — Stage 0: API Exploration (Gating Reconnaissance)
 
-**Status:** Immediate next step. **Gating:** no structural crawler code (`03`–`05`) merges until this stage's findings file exists and its acceptance checklist passes.
+**Status:** ✅ Complete (2026-06-21) — see `docs/findings.md` and `docs/stage0_raw_output.txt`. All acceptance criteria met; crawler code (`03`–`05`) is unblocked. Several assumptions in the probe checklist below were *overturned* by the run (tender offset is a compound string not a float; UF funding is on the tender's `funders[]` not a plan block; CPV is item-level only); the checklist is preserved as the recon plan that was executed, while `findings.md` records the authoritative answers and the dependent docs (`01`, `03`–`08`, `11`) have been updated. **Gating (satisfied):** no structural crawler code merged until this findings file existed and its acceptance checklist passed.
 
 ---
 

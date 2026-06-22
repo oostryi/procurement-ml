@@ -56,8 +56,8 @@ The threshold choice *follows from* the framing, per your spec; this stage prese
 
 ### 3.5 Population & UF caveats (required in every headline)
 
-- All claims apply to the **tender-main-CPV-restricted, UF-funded-CPV population** (`06`), not all Ukrainian procurement — stated explicitly with every metric.
-- If `02`/`08` found the UF block is **not** retroactive, check UF-effect stability across the programme-introduction boundary and caveat any UF-funding signal that could be confounded with the pre/post-programme regime change.
+- All claims apply to the **item-CPV-restricted, UF-funded-CPV population** (`06` — membership is "any item CPV in the UF-funded set", since `02` confirmed CPV is item-level only), not all Ukrainian procurement — stated explicitly with every metric.
+- `uf_funded` is an interim `len(funders)>0` proxy until `02`'s follow-up pins the exact Ukraine-Facility funder `scheme`/`id` (`08`); check UF-effect stability across the programme-introduction boundary and caveat any UF-funding signal that could be confounded with the pre/post-programme regime change or with the broader "externally funded" proxy.
 
 ---
 
