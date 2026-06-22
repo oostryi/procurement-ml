@@ -26,8 +26,9 @@ class SnapshotWriter:
         self.stream = stream
         self.batch_size = batch_size
         self._buffer: list[dict] = []
-        self._part = 0
         self._today = date.today().isoformat()
+        today_dir = raw_dir / f"fetched_date={self._today}"
+        self._part = len(list(today_dir.glob("part-*.parquet"))) if today_dir.exists() else 0
 
     def append(
         self,
