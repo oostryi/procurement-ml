@@ -1,0 +1,70 @@
+{
+  "id": "b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5",
+  "dateModified": "2024-06-01T09:00:00+03:00",
+  "tenderID": "UA-2024-01-10-000042-b",
+  "status": "complete",
+  "procurementMethodType": "aboveThresholdEU",
+  "mainProcurementCategory": "works",
+  "procuringEntity": {
+    "identifier": {
+      "scheme": "UA-EDR",
+      "id": "87654321",
+      "legalName": "Укравтодор"
+    },
+    "name": "Укравтодор"
+  },
+  "items": [
+    {
+      "id": "item001",
+      "description": "Реконструкція автодороги",
+      "classification": {
+        "scheme": "ДК021",
+        "id": "45233120-6",
+        "description": "Дорожньо-будівельні роботи"
+      },
+      "quantity": 10.5,
+      "unit": {"name": "км"}
+    },
+    {
+      "id": "item002",
+      "description": "Мостові роботи",
+      "classification": {
+        "scheme": "ДК021",
+        "id": "45221000-2",
+        "description": "Будівництво мостів"
+      },
+      "quantity": 1,
+      "unit": {"name": "одиниця"}
+    }
+  ],
+  "funders": [
+    {
+      "name": "Світовий банк",
+      "name_en": "World Bank",
+      "identifier": {
+        "scheme": "XM-DAC",
+        "id": "44000"
+      }
+    }
+  ],
+  "value": {
+    "amount": 120000000.0,
+    "currency": "UAH"
+  },
+  "tenderPeriod": {
+    "startDate": "2024-01-10T00:00:00+02:00",
+    "endDate": "2024-02-10T00:00:00+02:00"
+  },
+  "contracts": [
+    {
+      "id": "contract001",
+      "status": "active",
+      "dateSigned": "2024-04-15T14:30:00+03:00",
+      "value": {
+        "amount": 118500000.0,
+        "currency": "UAH"
+      }
+    }
+  ],
+  "planID": "UA-P-2023-12-01-000010"
+}

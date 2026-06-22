@@ -1,0 +1,39 @@
+{
+  "id": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4",
+  "dateModified": "2024-03-15T11:22:33+02:00",
+  "tenderID": "UA-2024-03-15-000001-a",
+  "status": "active",
+  "procurementMethodType": "aboveThresholdUA",
+  "mainProcurementCategory": "works",
+  "procuringEntity": {
+    "identifier": {
+      "scheme": "UA-EDR",
+      "id": "12345678",
+      "legalName": "Міністерство інфраструктури"
+    },
+    "name": "Міністерство інфраструктури"
+  },
+  "items": [
+    {
+      "id": "item001",
+      "description": "Будівельні роботи",
+      "classification": {
+        "scheme": "ДК021",
+        "id": "45233100-0",
+        "description": "Будівництво доріг"
+      },
+      "quantity": 1,
+      "unit": {"name": "послуга"}
+    }
+  ],
+  "funders": [],
+  "value": {
+    "amount": 5000000.0,
+    "currency": "UAH"
+  },
+  "tenderPeriod": {
+    "startDate": "2024-03-01T00:00:00+02:00",
+    "endDate": "2024-03-20T00:00:00+02:00"
+  },
+  "contracts": []
+}

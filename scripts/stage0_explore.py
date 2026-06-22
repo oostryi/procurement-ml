@@ -1,7 +1,7 @@
 """Stage 0 — API exploration (gating stage).
 
 One-off recon script. Run before writing any crawler code.
-Commit findings to docs/architecture/findings.md.
+Commit findings to docs/findings.md.
 
 Acceptance criteria — all must be confirmed before Stage 1 code merges:
   □ Pagination cursor mechanics (float epoch, next_page.offset behaviour at feed end)
@@ -14,11 +14,13 @@ Acceptance criteria — all must be confirmed before Stage 1 code merges:
 
 Usage:
     python scripts/stage0_explore.py
-    python scripts/stage0_explore.py --sandbox   # use sandbox hosts
+    python scripts/stage0_explore.py --sandbox           # use sandbox hosts
+    python scripts/stage0_explore.py --save-fixtures     # also write JSON fixtures
 """
 import argparse
 import json
 import time
+from pathlib import Path
 
 import requests
 
@@ -31,11 +33,20 @@ SANDBOX = {
     "monitorings": "https://audit-api-sandbox.prozorro.gov.ua",
 }
 
+FIXTURES_DIR = Path(__file__).parent.parent / "tests" / "fixtures"
+
 
 def get(base: str, path: str, params: dict | None = None) -> dict:
     resp = requests.get(base + path, params=params or {}, timeout=(5, 30))
     resp.raise_for_status()
     return resp.json()
+
+
+def save_fixture(name: str, data: dict) -> None:
+    FIXTURES_DIR.mkdir(parents=True, exist_ok=True)
+    path = FIXTURES_DIR / name
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+    print(f"  [fixture saved] {path}")
 
 
 def probe_feed(base: str, path: str, label: str) -> None:
@@ -50,12 +61,13 @@ def probe_feed(base: str, path: str, label: str) -> None:
     print(f"items returned: {len(page.get('data', []))}")
 
 
-def probe_detail(base: str, feed_path: str, entity_id: str, label: str) -> None:
+def probe_detail(base: str, feed_path: str, entity_id: str, label: str) -> dict:
     print(f"\n{'='*60}")
-    print(f"{label} — detail sample ({entity_id})")
+    print(f"{label} — detail ({entity_id})")
     print(f"{'='*60}")
     detail = get(base, f"{feed_path}/{entity_id}")
-    print(json.dumps(detail, indent=2, ensure_ascii=False)[:4000])
+    print(json.dumps(detail, indent=2, ensure_ascii=False)[:6000])
+    return detail
 
 
 def probe_rate(base: str, path: str, n: int = 10) -> None:
@@ -70,15 +82,6 @@ def probe_rate(base: str, path: str, n: int = 10) -> None:
         times.append(elapsed)
         print(f"  req {i+1:02d}: {elapsed:.3f}s")
     print(f"  mean: {sum(times)/len(times):.3f}s  max: {max(times):.3f}s")
-
-
-def probe_detail(base: str, feed_path: str, entity_id: str, label: str) -> dict:
-    print(f"\n{'='*60}")
-    print(f"{label} — detail ({entity_id})")
-    print(f"{'='*60}")
-    detail = get(base, f"{feed_path}/{entity_id}")
-    print(json.dumps(detail, indent=2, ensure_ascii=False)[:6000])
-    return detail
 
 
 def probe_feed_with_changes(base: str, path: str, label: str) -> list[str]:
@@ -100,6 +103,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--sandbox", action="store_true")
     parser.add_argument("--prod-rate", action="store_true", help="Also probe production rate (3 reqs)")
+    parser.add_argument("--save-fixtures", action="store_true", help="Write representative JSON fixtures to tests/fixtures/")
     args = parser.parse_args()
 
     hosts = SANDBOX if args.sandbox else PROD
@@ -114,11 +118,17 @@ if __name__ == "__main__":
     mon_ids = probe_feed_with_changes(hosts["monitorings"], "/api/2.5/monitorings", "MONITORINGS feed=changes")
 
     # ── Detail payloads ──────────────────────────────────────────
+    tender_detail = None
     if tender_ids:
-        probe_detail(hosts["tenders"], "/api/2.5/tenders", tender_ids[0], "TENDER detail")
+        resp = probe_detail(hosts["tenders"], "/api/2.5/tenders", tender_ids[0], "TENDER detail")
+        tender_detail = resp.get("data", resp)
+        if args.save_fixtures and tender_detail:
+            save_fixture("tender_active.json", tender_detail)
 
     if mon_ids:
-        probe_detail(hosts["monitorings"], "/api/2.5/monitorings", mon_ids[0], "MONITORING detail")
+        resp = probe_detail(hosts["monitorings"], "/api/2.5/monitorings", mon_ids[0], "MONITORING detail")
+        if args.save_fixtures:
+            save_fixture("monitoring_sample.json", resp.get("data", resp))
 
     # ── Rate probe (sandbox) ─────────────────────────────────────
     probe_rate(hosts["tenders"], "/api/2.5/tenders")
@@ -134,19 +144,30 @@ if __name__ == "__main__":
     print(f"\n{'='*60}")
     print("MONITORING (PROD) -- hunt for terminal status via detail fetch")
     print(f"{'='*60}")
-    found_mon = None
+    found_violation = None
+    found_clean = None
     page = get(PROD["monitorings"], "/api/2.5/monitorings", {"feed": "changes", "limit": 20})
     for item in page.get("data", []):
         detail = get(PROD["monitorings"], f"/api/2.5/monitorings/{item['id']}")["data"]
         status = detail.get("status", "?")
         print(f"  {item['id']} status={status}")
-        if status in ("completed", "declined", "closed", "addressed") and found_mon is None:
-            found_mon = detail
+        if status in ("completed", "addressed") and found_violation is None:
+            found_violation = detail
+        if status in ("declined", "closed") and found_clean is None:
+            found_clean = detail
         time.sleep(0.2)
 
-    if found_mon:
-        print(f"\n  --- Terminal monitoring found: {found_mon.get('id')} status={found_mon.get('status')} ---")
-        print(json.dumps(found_mon, indent=2, ensure_ascii=False)[:4000])
+    if found_violation:
+        print(f"\n  --- Violation monitoring: {found_violation.get('id')} status={found_violation.get('status')} ---")
+        print(json.dumps(found_violation, indent=2, ensure_ascii=False)[:4000])
+        if args.save_fixtures:
+            save_fixture("monitoring_addressed.json", found_violation)
+
+    if found_clean:
+        print(f"\n  --- Clean monitoring: {found_clean.get('id')} status={found_clean.get('status')} ---")
+        print(json.dumps(found_clean, indent=2, ensure_ascii=False)[:4000])
+        if args.save_fixtures:
+            save_fixture("monitoring_declined.json", found_clean)
 
     # ── Feed-end behaviour ────────────────────────────────────────
     print(f"\n{'='*60}")
@@ -164,11 +185,20 @@ if __name__ == "__main__":
     print(f"\n{'='*60}")
     print("TENDER (PROD) -- check classification field presence")
     print(f"{'='*60}")
+    tender_with_funders = None
     prod_page = get(PROD["tenders"], "/api/2.5/tenders", {"feed": "changes", "limit": 5})
     for item in prod_page.get("data", []):
         d = get(PROD["tenders"], f"/api/2.5/tenders/{item['id']}")["data"]
-        has_top = "classification" in d
         item_cpv = d.get("items", [{}])[0].get("classification", {}).get("id", "none") if d.get("items") else "no items"
         top_cpv = d.get("classification", {}).get("id", "absent")
-        print(f"  {item['id']}: top-level={top_cpv}  items[0]={item_cpv}  funders={[f.get('name_en','?') for f in d.get('funders',[])]}")
+        funders = d.get("funders", [])
+        print(f"  {item['id']}: top-level={top_cpv}  items[0]={item_cpv}  funders={[f.get('name_en','?') for f in funders]}")
+        if funders and tender_with_funders is None:
+            tender_with_funders = d
         time.sleep(0.2)
+
+    if args.save_fixtures and tender_with_funders:
+        save_fixture("tender_signed_with_funders.json", tender_with_funders)
+        print(f"  Saved UF-proxy tender fixture: {tender_with_funders.get('id')}")
+    elif args.save_fixtures:
+        print("  No tender with funders found in production sample; synthetic fixture retained.")

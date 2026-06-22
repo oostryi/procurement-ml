@@ -1,0 +1,28 @@
+{
+  "id": "mon001abc",
+  "dateModified": "2024-09-20T16:00:00+03:00",
+  "monitoringID": "UA-M-2024-09-01-000001",
+  "status": "addressed",
+  "tender_id": "b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5",
+  "reasons": ["indicator"],
+  "procuringStages": ["awarding"],
+  "monitoringPeriod": {
+    "startDate": "2024-09-01T00:00:00+03:00",
+    "endDate": "2024-09-15T00:00:00+03:00"
+  },
+  "decision": {
+    "datePublished": "2024-09-01T10:00:00+03:00",
+    "description": "Розпочато моніторинг"
+  },
+  "conclusion": {
+    "violationOccurred": true,
+    "violationType": ["corruptionDescription"],
+    "date": "2024-09-15T12:00:00+03:00",
+    "datePublished": "2024-09-17T09:00:00+03:00",
+    "description": "Виявлено порушення у визначенні предмету закупівлі"
+  },
+  "eliminationPeriod": {
+    "startDate": "2024-09-17T09:00:00+03:00",
+    "endDate": "2024-10-01T00:00:00+03:00"
+  }
+}

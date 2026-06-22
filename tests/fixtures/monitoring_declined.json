@@ -1,0 +1,24 @@
+{
+  "id": "mon002def",
+  "dateModified": "2024-07-10T11:00:00+03:00",
+  "monitoringID": "UA-M-2024-06-15-000002",
+  "status": "declined",
+  "tender_id": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4",
+  "reasons": ["authorities"],
+  "procuringStages": ["awarding", "contracting"],
+  "monitoringPeriod": {
+    "startDate": "2024-06-15T00:00:00+03:00",
+    "endDate": "2024-07-05T00:00:00+03:00"
+  },
+  "decision": {
+    "datePublished": "2024-06-15T08:00:00+03:00",
+    "description": "Розпочато моніторинг"
+  },
+  "conclusion": {
+    "violationOccurred": false,
+    "violationType": [],
+    "date": "2024-07-05T10:00:00+03:00",
+    "datePublished": "2024-07-08T14:00:00+03:00",
+    "description": "Порушень не виявлено"
+  }
+}
