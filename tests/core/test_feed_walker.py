@@ -1,3 +1,4 @@
+import json
 from unittest.mock import patch
 
 import pyarrow.parquet as pq
@@ -151,3 +152,67 @@ def test_crawl_parquet_flushed_before_offset_commit(tmp_path, store):
             crawl(client, store, writer, "tenders", "/api/2.5/tenders")
 
     assert flush_order.index("flush") < flush_order.index("commit")
+
+
+def test_crawl_terminates_on_empty_data_even_with_next_page_offset(tmp_path, store):
+    """Stage 0 finding: at feed end data=[] but next_page still echoes back.
+    Termination must be triggered by empty data, not by a missing cursor."""
+    response = {"data": [], "next_page": {"offset": "epoch.99.0.xyz"}}
+    client = _client()
+    with patch.object(client, "get_json", return_value=response):
+        with SnapshotWriter(tmp_path / "raw", "tenders") as writer:
+            crawl(client, store, writer, "tenders", "/api/2.5/tenders")
+
+    assert store.get_offset("tenders") is None
+
+
+def test_crawl_malformed_payload_stored_verbatim_does_not_fail_crawl(tmp_path, store):
+    """A partial/redacted payload is stored verbatim; the crawl is never failed on content."""
+    responses = [
+        {"data": [{"id": "id1", "dateModified": "2024-01-01T00:00:00"}],
+         "next_page": {"offset": "epoch.1.0.abc"}},
+        {"data": {"id": "id1"}},  # no dateModified or other expected fields
+        {"data": []},
+    ]
+    client = _client()
+    with patch.object(client, "get_json", side_effect=responses):
+        with SnapshotWriter(tmp_path / "raw", "tenders") as writer:
+            crawl(client, store, writer, "tenders", "/api/2.5/tenders")
+
+    assert "id1" not in store.pending("tenders")
+    files = list((tmp_path / "raw").rglob("*.parquet"))
+    assert len(files) == 1
+    table = pq.read_table(files[0])
+    assert table.num_rows == 1
+    payload = json.loads(table.column("payload_json").to_pylist()[0])
+    assert payload == {"id": "id1"}
+
+
+def test_crawl_reproducible_entity_ids_and_payloads(tmp_path):
+    """Same FakeApi feed run twice produces identical entity_id and payload_json columns."""
+    def make_responses():
+        return [
+            {"data": [{"id": "id1", "dateModified": "2024-01-01T00:00:00"}],
+             "next_page": {"offset": "epoch.1.0.abc"}},
+            {"data": {"id": "id1", "dateModified": "2024-01-01T00:00:00", "val": "x"}},
+            {"data": []},
+        ]
+
+    all_ids = []
+    all_payloads = []
+    for run in range(2):
+        run_dir = tmp_path / f"run{run}"
+        s = BookkeepingStore(run_dir / "bk.db")
+        client = _client()
+        with patch.object(client, "get_json", side_effect=make_responses()):
+            with SnapshotWriter(run_dir / "raw", "tenders") as writer:
+                crawl(client, store=s, writer=writer, stream="tenders",
+                      feed_path="/api/2.5/tenders")
+        s.close()
+        files = list((run_dir / "raw").rglob("*.parquet"))
+        table = pq.read_table(files[0])
+        all_ids.append(table.column("entity_id").to_pylist())
+        all_payloads.append(table.column("payload_json").to_pylist())
+
+    assert all_ids[0] == all_ids[1]
+    assert all_payloads[0] == all_payloads[1]
