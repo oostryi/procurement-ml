@@ -1,0 +1,61 @@
+import logging
+from collections.abc import Callable
+
+from procurement_ml.core.bookkeeping import BookkeepingStore
+from procurement_ml.core.http_client import ApiClient, FetchError
+from procurement_ml.core.snapshot_writer import SnapshotWriter
+
+log = logging.getLogger(__name__)
+
+
+def crawl(
+    client: ApiClient,
+    store: BookkeepingStore,
+    writer: SnapshotWriter,
+    stream: str,
+    feed_path: str,
+    parse_detail: Callable[[dict], dict] | None = None,
+) -> None:
+    """Generic two-stage discovery → detail feed walker.
+
+    Offset is committed to SQLite only after each batch's details are
+    durably written to Parquet, guaranteeing resume-without-gaps if the
+    process dies mid-batch (at most one batch is reprocessed, never skipped).
+    """
+    offset = store.get_offset(stream)
+    params: dict = {"feed": "changes", "limit": 100}
+    if offset is not None:
+        params["offset"] = offset
+
+    while True:
+        page = client.get_json(feed_path, params)
+        items = page.get("data", [])
+        if not items:
+            log.info("stream=%s reached end of feed", stream)
+            break
+
+        for item in items:
+            store.upsert_entity(stream, item["id"], item["dateModified"])
+
+        for entity_id in store.pending(stream):
+            try:
+                detail = client.get_json(f"{feed_path}/{entity_id}")["data"]
+                payload = parse_detail(detail) if parse_detail else detail
+                writer.append(
+                    entity_id,
+                    detail.get("dateModified", ""),
+                    payload,
+                    str(params.get("offset", "")),
+                )
+                store.mark_fetched(stream, entity_id)
+            except FetchError:
+                store.mark_failed(stream, entity_id)
+                log.warning("stream=%s entity=%s fetch failed", stream, entity_id)
+
+        nxt = page.get("next_page", {}).get("offset")
+        if nxt is None:
+            break
+
+        store.commit_offset(stream, str(nxt))
+        params["offset"] = nxt
+        log.info("stream=%s offset=%s batch=%d", stream, nxt, len(items))

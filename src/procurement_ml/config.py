@@ -1,0 +1,81 @@
+from pathlib import Path
+from pydantic import BaseModel
+
+
+class CrawlerConfig(BaseModel):
+    base_url: str
+    feed_path: str
+    db_path: Path
+    raw_dir: Path
+    min_interval_s: float = 0.2
+    max_retries: int = 6
+    page_limit: int = 100
+
+
+class TenderCrawlerConfig(CrawlerConfig):
+    base_url: str = "https://public-api.prozorro.gov.ua"
+    feed_path: str = "/api/2.5/tenders"
+    db_path: Path = Path("data/raw/tenders.db")
+    raw_dir: Path = Path("data/raw/tenders")
+
+
+class MonitoringCrawlerConfig(CrawlerConfig):
+    base_url: str = "https://audit-api.prozorro.gov.ua"
+    feed_path: str = "/api/2.5/monitorings"
+    db_path: Path = Path("data/raw/monitorings.db")
+    raw_dir: Path = Path("data/raw/monitorings")
+
+
+class ReconstructionConfig(BaseModel):
+    tenders_dir: Path = Path("data/raw/tenders")
+    monitorings_dir: Path = Path("data/raw/monitorings")
+    output_path: Path = Path("data/derived/base_table.parquet")
+    # CPV filter applied at tender-level main classification (not item/lot)
+    cpv_level: str = "tender"
+
+
+class LabelConfig(BaseModel):
+    base_table_path: Path = Path("data/derived/base_table.parquet")
+    monitorings_dir: Path = Path("data/raw/monitorings")
+    output_path: Path = Path("data/derived/labeled_base_table.parquet")
+    # ISO date snapshot; None = use latest available monitoring data
+    label_asof: str | None = None
+    # option1: unmonitored tenders count as negative (default)
+    # option2: monitored-only — unmonitored rows are excluded
+    mode: str = "option1"
+
+
+class FeatureConfig(BaseModel):
+    labeled_table_path: Path = Path("data/derived/labeled_base_table.parquet")
+    output_path: Path = Path("data/derived/feature_matrix.parquet")
+    # None = use all history prior to each tender's reference timestamp
+    reputation_window_days: int | None = None
+
+
+class SplitConfig(BaseModel):
+    feature_matrix_path: Path = Path("data/derived/feature_matrix.parquet")
+    output_dir: Path = Path("data/derived/splits")
+    train_end: str = "2024-12-31"
+    val_start: str = "2025-01-01"
+    val_end: str = "2025-09-30"
+    gap_days: int = 30
+    test_start: str = "2026-01-01"
+    test_end: str = "2026-03-31"
+    grouped_buyer_split: bool = True
+    random_seed: int = 42
+
+
+class TrainingConfig(BaseModel):
+    splits_dir: Path = Path("data/derived/splits")
+    output_dir: Path = Path("models")
+    model_family: str = "xgboost"  # xgboost | lightgbm | catboost
+    shap_selection_rounds: int = 3
+    shap_drop_threshold: float = 0.0
+    random_seed: int = 42
+
+
+class EvaluationConfig(BaseModel):
+    splits_dir: Path = Path("data/derived/splits")
+    model_dir: Path = Path("models")
+    output_dir: Path = Path("reports")
+    precision_at_k: list[int] = [50, 100, 200]
