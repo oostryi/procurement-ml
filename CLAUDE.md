@@ -170,6 +170,27 @@ Read these in order when implementing a stage:
 11. `docs/architecture/11_stage_9_evaluation_and_audit.md` — evaluation suite
 12. `docs/architecture/12_testing_and_verification.md` — cross-cutting testing strategy; read alongside any stage you implement
 
+## Setup (new machine)
+
+```bash
+git clone <repo>
+cd procurement-ml
+make install        # pip install -e ".[dev]"
+make test           # verify everything passes before touching code
+```
+
+No `/init` needed — this CLAUDE.md is the authoritative context file. Claude reads it automatically.
+
+## Working Conventions
+
+**Commits:** Only create commits when explicitly asked. One commit per logical concern (not one giant commit per session). Never add a `Co-Authored-By` trailer.
+
+**Package layout:** `src/` maps directly to the `procurement_ml` package — there is no `src/procurement_ml/` subdirectory. The mapping is declared in `pyproject.toml` via `[tool.setuptools.package-dir]`. Imports are `from procurement_ml.core import ...`, but the source lives at `src/core/`.
+
+**Synthetic fixture:** `tests/fixtures/tender_signed_with_funders.json` was hand-crafted because no UF-funded tender appeared in the 1500-row production sample. Replace it with a real payload before finalizing any `funders[]`-dependent logic.
+
+**Stage 4 allowlist:** The field allow/deny/grey lists in `reconstruction.py` are a first-pass based on the initial production sample. Revisit and expand after the full 100k-row crawl — candidates include `submissionMethod`, buyer region, item units, lots, guarantee fields, and `value.amount` treatment.
+
 ## Testing & Verification
 
 Verification is a first-class deliverable here — v1 shipped a model that scored well and was wrong (buyer memorization + label leakage), so the leakage and memorization guards must be **asserted**, not assumed. `docs/architecture/12_testing_and_verification.md` is the testing spine; **every stage doc (`02`–`11`) carries a `## 6. Verification & Definition of Done` section** stating that stage's testable invariants and the milestone gate it must pass before it is considered done.
