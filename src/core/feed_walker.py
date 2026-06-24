@@ -16,6 +16,7 @@ def crawl(
     feed_path: str,
     parse_detail: Callable[[dict], dict] | None = None,
     start_offset: str | None = None,
+    max_pages: int | None = None,
 ) -> None:
     """Generic two-stage discovery → detail feed walker.
 
@@ -26,6 +27,10 @@ def crawl(
     start_offset: used only when there is no committed offset (first run).
     For tenders this should be the float-epoch string for 2023-01-01 so the
     crawler does not walk the entire pre-2023 history.
+
+    max_pages: stop after this many feed pages regardless of feed state.
+    The offset is committed so the next run resumes cleanly from that point.
+    None = run until the feed is exhausted.
     """
     offset = store.get_offset(stream)
     if offset is None:
@@ -34,6 +39,7 @@ def crawl(
     if offset is not None:
         params["offset"] = offset
 
+    pages_fetched = 0
     while True:
         page = client.get_json(feed_path, params)
         items = page.get("data", [])
@@ -67,4 +73,9 @@ def crawl(
         writer.flush()  # durable before the offset is committed; crash here re-processes batch, never skips
         store.commit_offset(stream, str(nxt))
         params["offset"] = nxt
-        log.info("stream=%s offset=%s batch=%d", stream, nxt, len(items))
+        pages_fetched += 1
+        log.info("stream=%s offset=%s batch=%d pages=%d", stream, nxt, len(items), pages_fetched)
+
+        if max_pages is not None and pages_fetched >= max_pages:
+            log.info("stream=%s reached max_pages=%d; stopping", stream, max_pages)
+            break

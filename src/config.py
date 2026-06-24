@@ -10,6 +10,7 @@ class CrawlerConfig(BaseModel):
     min_interval_s: float = 0.2
     max_retries: int = 6
     page_limit: int = 100
+    max_pages: int | None = None  # None = unlimited; set for smoke tests / partial crawls
 
 
 class TenderCrawlerConfig(CrawlerConfig):
@@ -35,6 +36,25 @@ class ReconstructionConfig(BaseModel):
     output_path: Path = Path("data/derived/base_table.parquet")
     # CPV filter applied at item level (Stage 0 confirmed no tender-level classification field)
     cpv_level: str = "item"
+    # procurementMethodType allowlist — English API strings (findings.md §9 side-finding:
+    # confirmed "belowThreshold" in prod; likely "aboveThresholdUA" etc. for above-threshold).
+    # Run Stage 4 once against real data and check _log_field_distribution output to verify
+    # the exact set; update this list before treating Stage 4 output as production-ready.
+    procurement_method_types: list[str] = [
+        "aboveThresholdUA",
+        "aboveThresholdEU",
+        "aboveThreshold",
+        "competitiveOrdering",
+        "simple.defense",
+    ]
+    # mainProcurementCategory allowlist — OCDS uses English lowercase.
+    # UI labels: Послуги=services, Товари=goods, Роботи=works.
+    # Tenders with null or any other value are excluded from the modelling population.
+    main_procurement_categories: list[str] = ["services", "goods", "works"]
+    # Proxy path — grey-zone fields (e.g. value.amount) are excluded by default because
+    # post-signing mutation cannot be observed from a single current-state snapshot.
+    # Set True to admit them with a leakage_risk annotation (for sensitivity analysis only).
+    admit_grey_with_flag: bool = False
 
 
 class LabelConfig(BaseModel):
@@ -71,7 +91,7 @@ class SplitConfig(BaseModel):
 class TrainingConfig(BaseModel):
     splits_dir: Path = Path("data/derived/splits")
     output_dir: Path = Path("models")
-    model_family: str = "xgboost"  # xgboost | lightgbm | catboost
+    model_family: str = "xgboost"  # xgboost | lightgbm | random_forest
     shap_selection_rounds: int = 3
     shap_drop_threshold: float = 0.0
     random_seed: int = 42

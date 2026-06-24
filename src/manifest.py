@@ -1,7 +1,7 @@
 import hashlib
 import json
 import subprocess
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -15,6 +15,7 @@ class Manifest:
     output_path: str
     row_count: int
     built_at: str
+    extra: dict = field(default_factory=dict)
 
 
 def write(manifest: Manifest, output_path: Path) -> None:

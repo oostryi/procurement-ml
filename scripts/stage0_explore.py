@@ -10,7 +10,7 @@ Acceptance criteria — all must be confirmed before Stage 1 code merges:
   □ Ukraine-Facility field name and retroactivity in production payloads
   □ CPV cardinality at tender vs item vs lot level (drives encoding strategy)
   □ Redacted/partial record handling (silently dropped or present in feed?)
-  □ Median lag: tenderPeriod.endDate → conclusion.datePublished (label maturity)
+  □ Median lag: tenderPeriod.endDate -> conclusion.datePublished (label maturity)
 
 Usage:
     python scripts/stage0_explore.py
@@ -97,6 +97,90 @@ def probe_feed_with_changes(base: str, path: str, label: str) -> list[str]:
     ids = [item["id"] for item in page.get("data", [])]
     print(f"ids         : {ids}")
     return ids
+
+
+def probe_revisions_endpoint(base: str, tender_id: str) -> None:
+    """Try candidate URL patterns for per-tender change history.
+
+    The tenders feed is current-state only (§9 of findings.md), so point-in-time
+    reconstruction requires either continuous crawling or a per-tender revision log.
+    This probe checks whether the API exposes one.
+    """
+    print(f"\n{'='*60}")
+    print("REVISIONS ENDPOINT — change-history probe")
+    print(f"{'='*60}")
+    print(f"  Tender ID: {tender_id}")
+
+    candidates = [
+        f"/api/2.5/tenders/{tender_id}/revisions",
+        f"/api/2.5/tenders/{tender_id}/changes",
+        f"/api/2.5/tenders/{tender_id}/audit",
+        f"/api/2.5/tenders/{tender_id}?opt_fields=revisions",
+    ]
+
+    for path in candidates:
+        resp = requests.get(base + path, timeout=(5, 30))
+        if resp.status_code == 200:
+            body = resp.json()
+            data = body.get("data", body)
+            if isinstance(data, list):
+                print(f"  {resp.status_code} {path}  -> list of {len(data)} item(s)")
+                if data:
+                    print(f"    First item keys: {list(data[0].keys()) if isinstance(data[0], dict) else data[0]}")
+            else:
+                keys = list(data.keys()) if isinstance(data, dict) else str(data)[:120]
+                print(f"  {resp.status_code} {path}  -> {keys}")
+        else:
+            print(f"  {resp.status_code} {path}")
+        time.sleep(0.2)
+
+
+def probe_change_log_nature(base: str, path: str, n_pages: int = 20) -> None:
+    """Walk n_pages consecutive ascending pages from offset=0 and look for any
+    tender ID that appears more than once. A single duplicate confirms the feed
+    is a true change log (modified tenders re-surface at their new dateModified
+    position). Zero duplicates means the feed likely serves current-state only
+    — one entry per tender — and Stage 4 reconstruction cannot work."""
+    print(f"\n{'='*60}")
+    print("CHANGE-LOG NATURE — duplicate-ID probe")
+    print(f"{'='*60}")
+
+    seen: dict[str, list[str]] = {}  # id -> [dateModified, ...]
+    params: dict = {"feed": "changes", "limit": 100}
+    pages_walked = 0
+
+    for _ in range(n_pages):
+        page = get(base, path, params)
+        data = page.get("data", [])
+        if not data:
+            print(f"  Feed exhausted at page {pages_walked + 1}")
+            break
+        for item in data:
+            seen.setdefault(item["id"], []).append(item["dateModified"])
+        pages_walked += 1
+        offset = page.get("next_page", {}).get("offset")
+        if not offset:
+            break
+        params["offset"] = offset
+        time.sleep(0.2)
+
+    total_entries = sum(len(v) for v in seen.values())
+    dupes = {k: v for k, v in seen.items() if len(v) > 1}
+
+    print(f"  Pages walked  : {pages_walked}")
+    print(f"  Feed entries  : {total_entries}")
+    print(f"  Unique IDs    : {len(seen)}")
+
+    if dupes:
+        ex_id, ex_dates = next(iter(dupes.items()))
+        print(f"  CONFIRMED: {len(dupes)} ID(s) appear multiple times within this window")
+        print(f"  -> feed=changes IS a change log; point-in-time reconstruction is feasible")
+        print(f"  Example: {ex_id} at dateModified={ex_dates}")
+    else:
+        print(f"  NO DUPLICATES in {total_entries} consecutive entries")
+        print(f"  -> feed likely serves current-state only (one entry per tender)")
+        print(f"  -> Stage 4 reconstruction cannot accumulate snapshots; architecture needs revisiting")
+        print(f"     Consider walking more pages or consulting API documentation")
 
 
 if __name__ == "__main__":
@@ -202,3 +286,10 @@ if __name__ == "__main__":
         print(f"  Saved UF-proxy tender fixture: {tender_with_funders.get('id')}")
     elif args.save_fixtures:
         print("  No tender with funders found in production sample; synthetic fixture retained.")
+
+    # ── Change-log nature (snapshot accumulation feasibility) ────────────────
+    probe_change_log_nature(hosts["tenders"], "/api/2.5/tenders")
+
+    # ── Revisions / change-history endpoint probe ────────────────────────────
+    first_id = prod_page.get("data", [{}])[0].get("id") or "09076ffc415e4d57ad7046aacc91b6e1"
+    probe_revisions_endpoint(PROD["tenders"], first_id)

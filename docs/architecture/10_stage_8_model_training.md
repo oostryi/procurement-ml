@@ -21,7 +21,7 @@ Train the violation-probability model on the temporal splits and run the iterati
 
 ### 3.1 Model family
 
-Gradient-boosted trees (XGBoost / LightGBM / CatBoost) are the right default: tabular heterogeneous features, native handling of non-linearities and interactions, strong SHAP tooling, and robustness to monotone transforms. CatBoost is attractive for clean categorical handling *provided* categoricals are the low-cardinality, identity-free ones from `08` (no raw buyer code — the whole point). A regularized linear baseline is trained alongside for sanity and interpretability contrast.
+Gradient-boosted trees (XGBoost / LightGBM) are the primary model: tabular heterogeneous features, native handling of non-linearities and interactions, strong SHAP tooling via `TreeExplainer`, and native categorical/missing support in LightGBM. A Random Forest (`sklearn`) is available as a branch option via `model_family="random_forest"` — note it requires fully encoded numeric input and explicit imputation, unlike GBMs. A regularized linear baseline is trained alongside for sanity and interpretability contrast.
 
 ### 3.2 Imbalance + PU-aware training
 

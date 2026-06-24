@@ -29,8 +29,14 @@ dev = [
     "ruff>=0.4",
 ]
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.setuptools.packages]
+find = {where = ["src"]}
+
+[tool.setuptools.package-dir]
+"procurement_ml" = "src"
+"procurement_ml.core" = "src/core"
+"procurement_ml.crawlers" = "src/crawlers"
+"procurement_ml.pipeline" = "src/pipeline"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

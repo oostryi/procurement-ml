@@ -71,7 +71,7 @@ A stage is "tested" only when the layers its DoD names are all green. "It import
 
 ## 5. Milestone gates (Definition of Done per milestone)
 
-A milestone is **done** only when its required test layers pass. The current implementation status (Stages 0–3 done; 4–9 stubs) determines which gates are live today.
+A milestone is **done** only when its required test layers pass. The current implementation status (Stages 0–4 done; 5–9 stubs) determines which gates are live today.
 
 | Milestone | Stages | Required layers | Gate |
 |-----------|--------|-----------------|------|
