@@ -6,7 +6,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Prozorro Procurement Violation Probability Model (v2)** — a machine-learning pipeline that predicts the probability of procurement violations in Ukrainian government procurement data (Prozorro / SASU). The target is explicitly *P(SASU investigates and confirms a violation)*, not an unobservable truth.
 
-**Current state:** Stages 0–3 implemented and on `main` (Stage 0 recon complete — see `docs/findings.md`; crawler core + tender/monitoring crawlers built and unit-tested). Stages 4–9 (the `pipeline/` modules) are stubs raising `NotImplementedError`; Stage 4 (point-in-time reconstruction) is next. `docs/architecture/` contains 12 design documents (master architecture `01`, stage docs `02`–`11`, and the cross-cutting testing & verification spine `12`).
+**Current state:** Stages 0–4 implemented and tested. Stage 5 (label assembly) is next. Stages 5–9 (the remaining `pipeline/` modules) are stubs raising `NotImplementedError`. `docs/architecture/` contains 12 design documents (master architecture `01`, stage docs `02`–`11`, and the cross-cutting testing & verification spine `12`).
+
+- Stage 0 — recon complete; see `docs/findings.md` (§10: Option D OCDS probe ran 2026-06-24, FAIL — domain defunct)
+- Stage 1 — crawler core built and unit-tested
+- Stage 2 — tender crawler built and unit-tested
+- Stage 3 — monitoring crawler built and unit-tested
+- Stage 4 — **two-regime base table implemented (2026-06-24), 30 tests passing.** Finding §9 established that `feed=changes` is current-state only. `reconstruction.py` implements the two-regime design from doc `06`: `pit_reconstructed` (used when ≥1 pre-signing snapshot exists) and `current_state_proxy` (field-admission allow/deny/grey lists, used for existing current-state-only data), with a per-row `leakage_basis` column. Population filters: `procurementMethodType` allowlist uses English API strings (e.g. `aboveThresholdUA`) — **confirmed correct against 1500 real production rows (findings.md §11); `reporting` dominates early-2023 data (73%) and is correctly excluded**; `mainProcurementCategory` ∈ `["services", "goods", "works"]`.
 
 ## Repository Layout
 
@@ -14,9 +20,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 procurement-ml/
 ├── pyproject.toml                  # dependencies, CLI entry point, tool config
 ├── Makefile                        # stage targets with file-existence deps
+├── config/                         # per-stage config overrides (JSON, tracked)
+│   ├── tenders.json                # TenderCrawlerConfig overrides (max_pages, min_interval_s, …)
+│   └── monitorings.json            # MonitoringCrawlerConfig overrides
 ├── scripts/
-│   └── stage0_explore.py           # Stage 0 gating recon (run before crawler code)
-├── src/procurement_ml/
+│   ├── stage0_explore.py           # Stage 0 gating recon (run before crawler code)
+│   └── probe_ocds_releases.py      # Option D probe — OCDS history source (ran 2026-06-24, FAIL)
+├── src/                            # package root (mapped to procurement_ml via pyproject.toml)
 │   ├── cli.py                      # typer app; one command per stage
 │   ├── config.py                   # pydantic config models for all stages
 │   ├── manifest.py                 # lineage manifest writer
@@ -28,13 +38,13 @@ procurement-ml/
 │   ├── crawlers/                   # Stages 2-3 — thin API specializations
 │   │   ├── tenders.py              # Stage 2
 │   │   └── monitorings.py          # Stage 3
-│   └── pipeline/                   # Stages 4-9 — stubs; implement after Stage 0
-│       ├── reconstruction.py       # Stage 4 — point-in-time base table (DuckDB)
-│       ├── labels.py               # Stage 5 — monitoring status → violation target
-│       ├── features.py             # Stage 6 — feature engineering
-│       ├── splits.py               # Stage 7 — temporal + grouped-buyer splits
-│       ├── training.py             # Stage 8 — gradient boosting + SHAP loop
-│       └── evaluation.py           # Stage 9 — PR-AUC, precision@k, memorization audit
+│   └── pipeline/                   # Stages 4-9
+│       ├── reconstruction.py       # Stage 4 — IMPLEMENTED (two-regime: PIT + field-admission proxy)
+│       ├── labels.py               # Stage 5 — stub; monitoring status → violation target
+│       ├── features.py             # Stage 6 — stub; feature engineering
+│       ├── splits.py               # Stage 7 — stub; temporal + grouped-buyer splits
+│       ├── training.py             # Stage 8 — stub; gradient boosting + SHAP loop
+│       └── evaluation.py           # Stage 9 — stub; PR-AUC, precision@k, memorization audit
 ├── tests/
 │   ├── core/                       # Unit tests for crawler core (real implementations)
 │   │   ├── test_http_client.py
@@ -75,7 +85,7 @@ Ten sequential stages (documented in `docs/architecture/`):
 | `03` | 1 — Crawler core | Shared HTTP client, SQLite bookkeeping, Parquet writer, feed walker |
 | `04` | 2 — Tender crawler | Fetches procurements from Tenders/OCDS API |
 | `05` | 3 — Monitoring crawler | Fetches audit records from Monitoring API |
-| `06` | 4 — Point-in-time reconstruction | Leakage-safe base table; CPV population filter |
+| `06` | 4 — Leakage-safe base table | PIT where snapshot history exists, field-admission proxy otherwise (`leakage_basis`); CPV population filter |
 | `07` | 5 — Label assembly | `monitoring_status → violation`; label-maturity / right-censoring model |
 | `08` | 6 — Feature engineering | UF flag, time-aware reputation, deterministic transforms |
 | `09` | 7 — Dataset assembly & splits | Temporal train/val/test + gap + grouped-buyer split |
@@ -140,7 +150,7 @@ Structural parsing of `payload_json` is deferred to Stage 4 (point-in-time recon
 - `duckdb` for in-process SQL over Parquet
 - `pydantic` for typed stage config (serialized into lineage manifests)
 - `typer` or `argparse` for CLI
-- `xgboost` / `lightgbm` / `catboost` for gradient boosting
+- `xgboost` / `lightgbm` for gradient boosting; `scikit-learn` for Random Forest (branch option)
 - `shap` for feature importance and iterative selection loop
 
 ## Architecture Documents
