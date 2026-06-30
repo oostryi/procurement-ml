@@ -82,15 +82,26 @@ class FeatureConfig(BaseModel):
 
 class SplitConfig(BaseModel):
     feature_matrix_path: Path = Path("data/derived/feature_matrix.parquet")
+    # Needed only for grouped-buyer split (buyer_code is excluded from the feature matrix).
+    labeled_table_path: Path = Path("data/derived/labeled_base_table.parquet")
     output_dir: Path = Path("data/derived/splits")
-    train_end: str = "2024-12-31"
-    val_start: str = "2025-01-01"
-    val_end: str = "2025-09-30"
+    # Temporal windows (doc 09 §3.1):
+    #   train  = 2023-01→2024-05 AND 2025-01→2025-09 (two blocks separated by excluded gap)
+    #   excluded gap (excluded_training_periods) = 2024-06→2024-12 (chaotic SASU/UF-intro period)
+    #   val    = 2025-10→2025-12
+    #   test   = 2026-01→2026-03
+    # train_end covers both training blocks; the gap is carved out via excluded_training_periods.
+    train_end: str = "2025-09-30"
+    val_start: str = "2025-10-31"  # 30-day grey zone (Oct 1–30) excluded between train and val
+    val_end: str = "2025-12-31"
     gap_days: int = 30
     test_start: str = "2026-01-01"
     test_end: str = "2026-03-31"
     grouped_buyer_split: bool = True
     random_seed: int = 42
+    # Periods excluded from training (rows in these windows are not assigned to any split).
+    # Default: June–Dec 2024 — chaotic SASU audit / UF-introduction period (doc 09 §3.1).
+    excluded_training_periods: list[list[str]] = [["2024-06-01", "2024-12-31"]]
 
 
 class TrainingConfig(BaseModel):

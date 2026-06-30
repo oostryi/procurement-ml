@@ -23,8 +23,9 @@ Assemble the final modelling matrices by applying temporal train/validation/test
 
 Start from v1's design and revisit per your open question:
 - **Train:** 2023-01 → 2024-05 **and** 2025-01 → 2025-09
-- **Deliberate gap (excluded from training):** 2024-06 → 2024-12 — the UF-introduction period when SASU was reactively mapping affected procurements; judged non-representative of steady state. Excluding it from *training* is sound; it may still be reported on separately in `11` as a stress slice.
-- **Validation:** 2025-10 → 2025-12
+- **Deliberate training gap (excluded from training):** 2024-06 → 2024-12 — the UF-introduction period when SASU was reactively mapping affected procurements; judged non-representative of steady state. Excluding it from *training* is sound; it may still be reported on separately in `11` as a stress slice.
+- **Grey zone (excluded from all splits):** 2025-10-01 → 2025-10-30 — 30-day buffer (`gap_days=30`) between training and validation. Rows in this window are discarded to prevent temporal leakage from features (e.g. reputation) that aggregate over recent history.
+- **Validation:** 2025-10-31 → 2025-12-31
 - **Test:** 2026-01 → 2026-03
 
 Splitting is by tender `ref_time` (decision time), not fetch time. Strictly temporal: no shuffling across the boundary.
@@ -46,7 +47,16 @@ Any encoder with fitted state (scalers, category vocabularies, smoothed encoding
 
 Per the memorization concern, build a parallel **grouped split** where entire buyers are held out of training, so the test set contains only unseen buyers. This is the actual generalization test: SHAP can miss memorization that lives in feature interactions, so a grouped-split performance drop is the diagnostic that a single-feature SHAP scan would not reveal. It is produced here as a switchable split mode and consumed by `11`'s memorization audit. (Per spec it is a sanity check, not the primary split — so it is *available on demand*, run once results look promising, cheaply.)
 
-### 3.5 Versioned split manifest
+### 3.5 Class imbalance handling (2026-06-29 decision)
+
+**Do not resample the training distribution.** The violation label is imbalanced (most tenders are not violations), but resampling to equalise classes distorts the distribution the model will face in production and produces miscalibrated probabilities. Instead:
+
+- **XGBoost `scale_pos_weight`** = `n_negatives / n_positives` — applied at training time (`10`), not here. This reweights the loss internally without touching the data.
+- **This stage records the positive rate per split** in the manifest so `10` can compute `scale_pos_weight` from it directly.
+
+The UF/non-UF imbalance within the feature space is a separate concern and is not addressed by resampling. If the 200k-row MVP crawl yields too few UF rows for the model to learn UF-specific patterns, that is documented as a known MVP limitation and evaluated explicitly in `11` (UF-only slice metrics).
+
+### 3.6 Versioned split manifest
 
 Each split set is written with a manifest recording: window scheme, `label_asof`, per-split row counts and positive rates, maturity shares, the fitted-encoder fingerprints, the git SHA and config hash. Re-running with identical inputs reproduces identical splits (sorted, seeded).
 
@@ -60,7 +70,7 @@ Produces `data/derived/splits/{train,val,test}.parquet` (temporal scheme) and an
 |---|---|
 | `train/val/test.parquet` | encoded feature matrices, split by `ref_time` |
 | `encoders/` | train-fitted encoder state (applied to val/test) |
-| `split_manifest.json` | window scheme, asof, counts, positive rates, maturity shares, fingerprints |
+| `split_manifest.json` | window scheme, asof, counts, positive rates (used by `10` for `scale_pos_weight`), maturity shares, fingerprints |
 
 Guarantees: strictly temporal split (no cross-boundary leakage); encoders fit on train only; reputation feature verified split-safe; grouped-buyer split available; everything reproducible from the manifest. `10` trains on these; `11` evaluates and runs the grouped audit.
 
@@ -84,7 +94,7 @@ This stage owns the **encoder-train-only** and **buyer-disjointness** invariants
 **Assertions (Definition of Done):**
 - **Encoders fit on train rows only:** any encoder with fitted state (scalers, vocabularies, smoothed encodings) is fit on train and applied to val/test; asserted by confirming the fitter never sees val/test rows.
 - **Buyer-disjoint grouped split:** the train and held-out-buyer test sets share **no** `buyer_code`; asserted as set-disjointness. This split is the primary memorization probe for `11`.
-- **Temporal ordering with gap:** `train_end < val_start`, the `gap_days` separation is enforced, and `test` is the most recent window; no row crosses its boundary.
+- **Temporal ordering with gap:** `train_end < val_start` and `(val_start − train_end).days ≥ gap_days` are both enforced (asserted in `_verify_boundaries`). Config defaults: `train_end="2025-09-30"`, `val_start="2025-10-31"`, `gap_days=30` — the 30 days Oct 1–30 form the grey zone, excluded from all splits. To change the buffer width, update both `gap_days` and `val_start` together.
 - **No reputation leak across the boundary:** no monitoring with `conclusion.datePublished` inside the val/test period contributes to any *training* row's reputation value (double-guard with `08`).
 - **Maturity reporting:** positive-rate and `immature_label` share are recorded per split in the manifest; if the test window is too immature, the slide-back decision is applied and recorded.
 - **Reproducibility:** identical splits under a fixed `random_seed`.
