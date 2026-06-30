@@ -35,6 +35,15 @@ Retrieve all procurement (tender) records from 2023 onward via the Tenders/OCDS 
 
 **Volume handling:** tenders are high-volume. Keep synchronous; rely on resumability so a multi-hour crawl can be stopped/resumed freely. Profile before optimizing.
 
+**MVP crawl strategy (2026-06-29 decision):** The full tender history is ~53 hours to crawl. For the MVP (~200k rows), two targeted crawls are used instead of one linear run:
+
+1. **Descending crawl** (`descending=true` in config, separate `db_path`): newest→oldest, starting from the current date and stopping around **January 2025**. This captures the stable UF era (post-December 2024) where UF declaration is mandatory and SASU monitoring is systematic — maximising UF-funded row density.
+2. **Ascending crawl** (standard direction): from `start_offset` (2023-01-01 epoch) forward to approximately **May 2024**. This captures historical non-UF tenders for the negative class base.
+
+The **June–December 2024** window is intentionally skipped in both crawls: SASU was reactively mapping UF-funded procurements during this period (pre-mandatory-field, frantic monitoring) producing non-representative audit patterns. Stage 7 also excludes this window from training even if rows fall into it.
+
+The two crawls use separate SQLite db files (`tenders.db` for ascending, `tenders_desc.db` for descending) since they cannot share an offset. Both write to the same raw Parquet directory; Stage 4 and downstream stages are unaware of crawl direction.
+
 ---
 
 ## 4. Downstream Readiness (Data Contract Output)

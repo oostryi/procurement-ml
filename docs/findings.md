@@ -59,6 +59,22 @@ Production tenders sampled from the recent feed: `funders=[]` (not UF-funded). T
 
 **Interim decision for Stage 4:** Filter population using `len(funders) > 0` as a proxy for externally-funded tenders, or use CPV-based filtering. Refine once a UF tender is found.
 
+**UPDATE (2026-06-29) — UF identifier confirmed.** Production tender `UA-2026-06-26-011769-a` (internal ID `8b27aafbc35647959b0bb2cae5c20b9e`) confirmed Ukraine Facility funder structure:
+
+```json
+"funders": [{
+  "name": "Програма ЄС (Ukraine Facility)",
+  "name_en": "Ukraine Facility",
+  "identifier": {
+    "scheme": "XM-DAC",
+    "id": "55000",
+    "legalName": "Програма допомоги ЄС (Ukraine Facility)"
+  }
+}]
+```
+
+**UF identifier: `XM-DAC` / `55000`.** The interim `len(funders)>0` proxy is superseded. Stage 6 must check `funders[].identifier.scheme == "XM-DAC" and funders[].identifier.id == "55000"`. The synthetic fixture `tests/fixtures/tender_signed_with_funders.json` has been updated to reflect this real structure.
+
 ---
 
 ## 5. CPV field location
@@ -110,7 +126,7 @@ Changed `last_offset REAL` to `last_offset TEXT` in the SQLite DDL and updated t
 
 | Item | Where resolved |
 |------|---------------|
-| Exact UF funder `scheme`/`id` values | Stage 4 implementation — search production for `funders` with non-empty array |
+| ~~Exact UF funder `scheme`/`id` values~~ | **CLOSED (2026-06-29):** `XM-DAC`/`55000` confirmed from production tender `UA-2026-06-26-011769-a` — see §4 update |
 | CPV cardinality in production (needed for encoding strategy) | Stage 6 — after crawl completes |
 | Label maturity lag (median days from `tenderPeriod.endDate` to `conclusion.datePublished`) | Stage 5/7 — computed from crawled data |
 | Monitoring volume under UF CPV restriction | Stage 5 — computed from crawled data; determines option1 vs option2 |
@@ -263,6 +279,6 @@ Monitorings can be crawled completely in one session. For the first model iterat
 - [x] Feed-end behaviour confirmed (`data=[]`, `next_page` still present)
 - [x] Monitoring status in detail endpoint only (not feed listing)
 - [x] `conclusion` block structure confirmed (`violationOccurred`, `violationType`, `datePublished`)
-- [x] UF linkage field confirmed (`funders[]`) — exact scheme/id values deferred to Stage 4
+- [x] UF linkage field confirmed (`funders[]`, `XM-DAC`/`55000` for Ukraine Facility — confirmed 2026-06-29)
 - [x] CPV location confirmed (item-level only, no tender-level `classification` field)
 - [x] Critical code bug identified and fixed (`last_offset REAL` → `TEXT`)

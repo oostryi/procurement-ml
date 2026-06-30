@@ -6,13 +6,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Prozorro Procurement Violation Probability Model (v2)** — a machine-learning pipeline that predicts the probability of procurement violations in Ukrainian government procurement data (Prozorro / SASU). The target is explicitly *P(SASU investigates and confirms a violation)*, not an unobservable truth.
 
-**Current state:** Stages 0–4 implemented and tested. Stage 5 (label assembly) is next. Stages 5–9 (the remaining `pipeline/` modules) are stubs raising `NotImplementedError`. `docs/architecture/` contains 12 design documents (master architecture `01`, stage docs `02`–`11`, and the cross-cutting testing & verification spine `12`).
+**Current state:** Stages 0–8 implemented and tested. Stage 9 (`evaluation.py`) is the only remaining stub. `docs/architecture/` contains 12 design documents (master architecture `01`, stage docs `02`–`11`, and the cross-cutting testing & verification spine `12`). **268 tests passing** as of 2026-06-29.
+
+**Immediate next task (2026-06-30):** Run the first end-to-end pipeline pass (Stages 4–8) on the data currently collected. The goal is to verify every stage works correctly and catch bugs before the crawl fills in the missing data windows. The splits will be sparse (see Crawl Status below) — that is expected and acceptable for this first validation run.
 
 - Stage 0 — recon complete; see `docs/findings.md` (§10: Option D OCDS probe ran 2026-06-24, FAIL — domain defunct)
 - Stage 1 — crawler core built and unit-tested
 - Stage 2 — tender crawler built and unit-tested
 - Stage 3 — monitoring crawler built and unit-tested
-- Stage 4 — **two-regime base table implemented (2026-06-24), 30 tests passing.** Finding §9 established that `feed=changes` is current-state only. `reconstruction.py` implements the two-regime design from doc `06`: `pit_reconstructed` (used when ≥1 pre-signing snapshot exists) and `current_state_proxy` (field-admission allow/deny/grey lists, used for existing current-state-only data), with a per-row `leakage_basis` column. Population filters: `procurementMethodType` allowlist uses English API strings (e.g. `aboveThresholdUA`) — **confirmed correct against 1500 real production rows (findings.md §11); `reporting` dominates early-2023 data (73%) and is correctly excluded**; `mainProcurementCategory` ∈ `["services", "goods", "works"]`.
+- Stage 4 — **two-regime base table implemented (2026-06-24).** Finding §9 established that `feed=changes` is current-state only. `reconstruction.py` implements the two-regime design from doc `06`: `pit_reconstructed` (used when ≥1 pre-signing snapshot exists) and `current_state_proxy` (field-admission allow/deny/grey lists, used for existing current-state-only data), with a per-row `leakage_basis` column. Population filters: `procurementMethodType` allowlist uses English API strings (e.g. `aboveThresholdUA`) — **confirmed correct against 1500 real production rows (findings.md §11); `reporting` dominates early-2023 data (73%) and is correctly excluded**; `mainProcurementCategory` ∈ `["services", "goods", "works"]`.
+- Stage 5 — **label assembly implemented (2026-06-29).** PU-aware, maturity-aware join of monitoring conclusions onto the base table. `monitoring_status` is a first-class column. `label_asof` stamps every label. `immature_label` flag from `(label_asof − cutoff_date_signed) < immature_threshold_days`. **2026-06-29 decision (doc `07` §3.4):** both option-1 (all unmonitored = negative) and option-2 (monitored-only) must be run and compared in Stage 9 — neither is presented as ground truth alone.
+- Stage 6 — **feature engineering implemented (2026-06-29).** UF flag (`uf_flag` three-value int: 0=pre-era, 1=UF-era not funded, 2=UF-funded), CPV division/group, calendar, duration, value (log + CPV-median ratio), and leakage-safe buyer reputation (`buyer_violation_rate_asof` with Laplace smoothing on as-of join over `conclusion.datePublished`). `buyer_code` hard-excluded from output with assertion guard.
+- Stage 7 — **dataset assembly and splits implemented (2026-06-29).** Temporal windows: train 2023-01→2024-05 AND 2025-01→2025-09 (excluded: 2024-06→2024-12 chaotic-SASU gap), val 2025-10-31→2025-12-31, test 2026-01→2026-03 (30-day grey zone between train and val). Train-only categorical encoder. Grouped-buyer split (70/15/15) as memorization probe. **2026-06-29 decision (doc `09` §3.5): do not resample; use `scale_pos_weight = n_neg/n_pos` in XGBoost.**
+- Stage 8 — **model training implemented (2026-06-29).** SHAP-driven iterative selection loop (train→SHAP on val→drop low-importance features→refit). Supports `xgboost`, `lightgbm`, `random_forest`. Dominating-feature alarm (>50% SHAP mass → memorization suspect). Isotonic calibration on val split. Degenerate-model guard (all-negative prediction raises). Test set structurally excluded from the loop.
+- Stage 9 — stub; `evaluation.py` raises `NotImplementedError`. Next stage to implement.
 
 ## Repository Layout
 
@@ -21,7 +28,10 @@ procurement-ml/
 ├── pyproject.toml                  # dependencies, CLI entry point, tool config
 ├── Makefile                        # stage targets with file-existence deps
 ├── config/                         # per-stage config overrides (JSON, tracked)
-│   ├── tenders.json                # TenderCrawlerConfig overrides (max_pages, min_interval_s, …)
+│   ├── tenders.json                # TenderCrawlerConfig default overrides
+│   ├── tenders_asc.json            # ASC crawl: Jan 2023 → forward (db: tenders_asc.db)
+│   ├── tenders_desc.json           # DESC crawl: Mar 4 2025 → backward (db: tenders_desc.db)
+│   ├── tenders_recent.json         # DESC crawl: today → backward, max_pages=4000 (db: tenders_recent.db)
 │   └── monitorings.json            # MonitoringCrawlerConfig overrides
 ├── scripts/
 │   ├── stage0_explore.py           # Stage 0 gating recon (run before crawler code)
@@ -40,10 +50,10 @@ procurement-ml/
 │   │   └── monitorings.py          # Stage 3
 │   └── pipeline/                   # Stages 4-9
 │       ├── reconstruction.py       # Stage 4 — IMPLEMENTED (two-regime: PIT + field-admission proxy)
-│       ├── labels.py               # Stage 5 — stub; monitoring status → violation target
-│       ├── features.py             # Stage 6 — stub; feature engineering
-│       ├── splits.py               # Stage 7 — stub; temporal + grouped-buyer splits
-│       ├── training.py             # Stage 8 — stub; gradient boosting + SHAP loop
+│       ├── labels.py               # Stage 5 — IMPLEMENTED (PU-aware, maturity-aware label assembly)
+│       ├── features.py             # Stage 6 — IMPLEMENTED (UF flag, CPV, reputation as-of)
+│       ├── splits.py               # Stage 7 — IMPLEMENTED (temporal + grouped-buyer + encoder)
+│       ├── training.py             # Stage 8 — IMPLEMENTED (SHAP loop, calibration, multi-family)
 │       └── evaluation.py           # Stage 9 — stub; PR-AUC, precision@k, memorization audit
 ├── tests/
 │   ├── core/                       # Unit tests for crawler core (real implementations)
@@ -52,17 +62,24 @@ procurement-ml/
 │   │   └── test_snapshot_writer.py
 │   ├── crawlers/
 │   └── pipeline/
+│       ├── test_reconstruction.py  # Stage 4 tests
+│       ├── test_labels.py          # Stage 5 tests
+│       ├── test_features.py        # Stage 6 tests
+│       ├── test_splits.py          # Stage 7 tests
+│       └── test_training.py        # Stage 8 tests
 ├── data/                           # gitignored; created by crawlers at runtime
 │   ├── raw/{tenders,monitorings}/fetched_date=YYYY-MM-DD/part-NNNN.parquet
-│   └── derived/{base_table,labeled_base_table,feature_matrix}.parquet
-│       └── splits/{train,val,test}.parquet
+│   ├── derived/{base_table,labeled_base_table,feature_matrix}.parquet
+│   │   └── splits/{train,val,test}.parquet
+│   ├── UF(2025-2026).csv           # UF-funded tender IDs from external tracking system (9,021 rows)
+│   └── uf_cpv_codes.csv            # Donor → CPV code mapping (20 donors, 356 CPV codes, 692 rows)
 ├── models/                         # gitignored; written by Stage 8
 └── reports/                        # gitignored; written by Stage 9
 ```
 
-## Planned Commands
+## CLI Commands
 
-Once implemented, the CLI exposes one command per pipeline stage. All chaining is done via `make`:
+All pipeline stages have wired CLI commands. Only `evaluate` (Stage 9) is still a stub. All chaining is done via `make`:
 
 ```bash
 python -m procurement_ml crawl-tenders        # Stage 2
@@ -72,7 +89,7 @@ python -m procurement_ml assign-labels        # Stage 5
 python -m procurement_ml build-features       # Stage 6
 python -m procurement_ml make-splits          # Stage 7
 python -m procurement_ml train                # Stage 8
-python -m procurement_ml evaluate             # Stage 9
+python -m procurement_ml evaluate             # Stage 9 — stub, raises NotImplementedError
 ```
 
 ## Pipeline Architecture
@@ -120,7 +137,7 @@ Each row in the raw Parquet files stores:
 | column | type | meaning |
 |--------|------|---------|
 | `entity_id` | str | API object id |
-| `date_modified` | str ISO8601 | object's `dateModified` at fetch time |
+| `date_modified` | str ISO8601 | object's `dateModified` **at detail-fetch time** (current state when crawled, not feed discovery timestamp — a 2023-discovered tender modified again in 2025 shows 2025 here) |
 | `fetched_at` | str ISO8601 | when this snapshot was written |
 | `payload_json` | str | verbatim raw JSON — never parsed at write time |
 | `source_offset` | str | feed cursor offset for this discovery (opaque token; string even for monitorings' float) |
@@ -181,6 +198,39 @@ make test           # verify everything passes before touching code
 
 No `/init` needed — this CLAUDE.md is the authoritative context file. Claude reads it automatically.
 
+## Crawl Status (as of 2026-06-30)
+
+Three concurrent tender crawls, each with its own SQLite db. All write to `data/raw/tenders/` (shared Parquet dir; SnapshotWriter initialises its part counter from existing file count, so concurrent writes are safe as long as they don't start at the exact same instant).
+
+| Config | Direction | Start point | Current position | Entities in db |
+|--------|-----------|-------------|-----------------|---------------|
+| `tenders_asc.json` | ASC (forward) | 2023-01-01 | **2023-03-06** | ~647k |
+| `tenders_desc.json` | DESC (backward) | 2025-03-04 | **2025-01-31** | ~338k |
+| `tenders_recent.json` | DESC (backward) | today (no start_offset) | not yet started | — |
+
+**Monitoring crawl:** complete. 80,706 rows, 80,249 unique tender IDs across 2018–2026 (`data/raw/monitorings/`).
+
+**Raw tender coverage by `date_modified`** (what's actually on disk):
+
+| date_modified range | ~rows | source |
+|---------------------|-------|--------|
+| 2023-01 → 2023-03 | 30k | ASC |
+| 2023-04 → 2024-12 | **0** | gap — neither crawl reaches this yet |
+| 2025-01 → 2025-04 | 576k | DESC (asc.db tenders also appear here — their *current* dateModified is 2025) |
+| 2025-05 → 2026-05 | **0** | gap — where the ~8,900 missing UF tenders live |
+| 2026-06 | 38k | from a previous crawl session |
+
+**Important:** `date_modified` in the raw Parquet is the tender's `dateModified` **at detail-fetch time** (current state), not the feed cursor position. A tender discovered in the 2023 ASC feed but last modified in 2025 will have `date_modified = 2025-xx`. Do not use `date_modified` to infer which crawl fetched a row.
+
+**Pending overnight crawl — `tenders_recent.json`:** DESC from today going backward, `max_pages=4000`, estimated ~10 hours. Covers the gap from June 2026 back to approximately March 2025, picking up the ~8,900 UF-funded tenders (created Apr–Dec 2025) whose `dateModified` falls in the uncovered window. Run from project root:
+```bash
+python -m procurement_ml crawl-tenders --config-path config/tenders_recent.json
+```
+
+**UF tender data (`data/UF(2025-2026).csv`):** 9,021 tender IDs in human-readable `UA-YYYY-MM-DD-NNNNNN-a` format, sourced from the external Ukraine Facility tracking system. Date range: 2025-01-27 → 2026-05-14 (bulk Apr–Dec 2025). Only 110 of these are currently in the raw Parquet (early-2025 ones). These IDs are **not** the internal UUIDs the Prozorro API uses — direct lookup by UA-* format is not supported; UUIDs come only through the feed. The `uf_flag` feature in Stage 6 is derived from the `funders[]` field in individual tender payloads, not from this CSV. The CSV's UF definition may be broader (institution-level UF recipients) — verify once we have payloads for the missing tenders.
+
+**ASC/DESC gap (2023-04 → 2024-12):** will close naturally as ASC crawls forward and DESC crawls backward. Not the priority — the UF gap (2025-05 → 2026-05) matters more for val/test coverage.
+
 ## Working Conventions
 
 **Commits:** Only create commits when explicitly asked. One commit per logical concern (not one giant commit per session). Never add a `Co-Authored-By` trailer.
@@ -197,6 +247,6 @@ Verification is a first-class deliverable here — v1 shipped a model that score
 
 - **Offline & deterministic.** The whole suite replays Stage 0 fixtures (`tests/fixtures/`) — no network, no live API. A test that needs the internet belongs in `scripts/`, not `tests/`.
 - **Five test layers:** unit → contract/fixture → integration → invariant → evaluation-gate (doc `12` §2). A stage carrying a leakage or memorization invariant is not "tested" by a happy-path run alone.
-- **Stubs ship with their tests:** acceptance contracts for the unbuilt stages (4–9) are written as `@pytest.mark.skip` tests that flip to live coverage when the stage is implemented.
+- **Stubs ship with their tests:** the acceptance contract for the unbuilt Stage 9 is written as `@pytest.mark.skip` tests that flip to live coverage when the stage is implemented.
 - **Fixture caveat:** `tests/fixtures/tender_signed_with_funders.json` is synthetic — replace with a real UF-funded production payload before finalizing any `funders[]`-dependent logic.
 - **Run:** `make test` (ruff + pytest, offline) or `pytest -q`.
