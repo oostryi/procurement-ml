@@ -118,3 +118,8 @@ class EvaluationConfig(BaseModel):
     model_dir: Path = Path("models")
     output_dir: Path = Path("reports")
     precision_at_k: list[int] = [50, 100, 200]
+    # None = use the most recently built model run (by built_at in train_manifest.json)
+    run_id: str | None = None
+    # Max acceptable absolute PR-AUC drop on the grouped-buyer split before the gate fails.
+    # A drop beyond this indicates buyer-identity memorization (v1's failure mode).
+    memorization_drop_tolerance: float = 0.10
