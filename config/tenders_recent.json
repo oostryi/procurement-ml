@@ -1,0 +1,6 @@
+{
+  "db_path": "data/raw/tenders_recent.db",
+  "descending": true,
+  "min_interval_s": 0.1,
+  "max_pages": 4000
+}

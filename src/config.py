@@ -11,6 +11,7 @@ class CrawlerConfig(BaseModel):
     max_retries: int = 6
     page_limit: int = 100
     max_pages: int | None = None  # None = unlimited; set for smoke tests / partial crawls
+    descending: bool = False  # True = newest→oldest; use a separate db_path from ascending crawls
 
 
 class TenderCrawlerConfig(CrawlerConfig):
@@ -20,7 +21,7 @@ class TenderCrawlerConfig(CrawlerConfig):
     raw_dir: Path = Path("data/raw/tenders")
     # Float-epoch for 2023-01-01T00:00:00Z; used only on the first run (no committed offset).
     # The API returns a compound-string cursor after the first page, which is stored as TEXT.
-    start_offset: str = "1672531200.0"
+    start_offset: str | None = "1672531200.0"
 
 
 class MonitoringCrawlerConfig(CrawlerConfig):

@@ -188,6 +188,47 @@ def test_crawl_malformed_payload_stored_verbatim_does_not_fail_crawl(tmp_path, s
     assert payload == {"id": "id1"}
 
 
+def test_descending_param_sent_on_every_request(tmp_path, store):
+    """descending=True adds descending=1 to every feed request, including resumed pages."""
+    seen_params = []
+
+    def capture(path, params=None):
+        seen_params.append(dict(params or {}))
+        if len(seen_params) == 1:
+            return {
+                "data": [{"id": "id1", "dateModified": "2025-01-01T00:00:00"}],
+                "next_page": {"offset": "epoch.1.0.abc"},
+            }
+        if len(seen_params) == 2:
+            return {"data": {"id": "id1", "dateModified": "2025-01-01T00:00:00"}}
+        return {"data": []}
+
+    client = _client()
+    with patch.object(client, "get_json", side_effect=capture):
+        with SnapshotWriter(tmp_path / "raw", "tenders") as writer:
+            crawl(client, store, writer, "tenders", "/api/2.5/tenders", descending=True)
+
+    for p in seen_params:
+        if "feed" in p:  # feed requests only (not detail requests)
+            assert p.get("descending") == "1"
+
+
+def test_ascending_default_omits_descending_param(tmp_path, store):
+    """Default crawl (ascending) must not send descending in params."""
+    seen_params = []
+
+    def capture(path, params=None):
+        seen_params.append(dict(params or {}))
+        return {"data": []}
+
+    client = _client()
+    with patch.object(client, "get_json", side_effect=capture):
+        with SnapshotWriter(tmp_path / "raw", "tenders") as writer:
+            crawl(client, store, writer, "tenders", "/api/2.5/tenders")
+
+    assert all("descending" not in p for p in seen_params)
+
+
 def test_crawl_reproducible_entity_ids_and_payloads(tmp_path):
     """Same FakeApi feed run twice produces identical entity_id and payload_json columns."""
     def make_responses():

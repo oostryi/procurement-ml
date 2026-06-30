@@ -29,8 +29,13 @@ dev = [
     "ruff>=0.4",
 ]
 
-[tool.setuptools.packages]
-find = {where = ["src"]}
+[tool.setuptools]
+packages = [
+    "procurement_ml",
+    "procurement_ml.core",
+    "procurement_ml.crawlers",
+    "procurement_ml.pipeline",
+]
 
 [tool.setuptools.package-dir]
 "procurement_ml" = "src"

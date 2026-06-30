@@ -1,0 +1,5 @@
+{
+  "db_path": "data/raw/tenders_asc.db",
+  "start_offset": "1672531200.0",
+  "min_interval_s": 0.1
+}

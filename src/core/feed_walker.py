@@ -17,6 +17,7 @@ def crawl(
     parse_detail: Callable[[dict], dict] | None = None,
     start_offset: str | None = None,
     max_pages: int | None = None,
+    descending: bool = False,
 ) -> None:
     """Generic two-stage discovery → detail feed walker.
 
@@ -31,11 +32,17 @@ def crawl(
     max_pages: stop after this many feed pages regardless of feed state.
     The offset is committed so the next run resumes cleanly from that point.
     None = run until the feed is exhausted.
+
+    descending: when True adds descending=1 to every request so the feed
+    walks newest → oldest. Use a separate db_path from ascending crawls of
+    the same stream — they cannot share an offset.
     """
     offset = store.get_offset(stream)
     if offset is None:
         offset = start_offset
     params: dict = {"feed": "changes", "limit": 100}
+    if descending:
+        params["descending"] = "1"
     if offset is not None:
         params["offset"] = offset
 
