@@ -21,12 +21,21 @@ Derive the model feature matrix from the labeled base table: the explicit Ukrain
 
 ### 3.1 Ukraine-Facility / external-funding flag
 
-`02` overturned the spec's assumption: the funding signal is **not** a "Plan of Ukraine" block on the plan object — it is a **`funders[]` array on the *tender* object** (each entry carries `name_en` and `identifier.{scheme,id}`, e.g. World Bank = `XM-DAC`/`44000`). The feature is built by reading `funders[]` directly off the (leakage-safe) tender — **no plan→tender join** — and emitting:
+`02` overturned the spec's assumption: the funding signal is **not** a "Plan of Ukraine" block on the plan object — it is a **`funders[]` array on the *tender* object** (each entry carries `name_en` and `identifier.{scheme,id}`). The feature is built by reading `funders[]` directly off the (leakage-safe) tender — **no plan→tender join**.
 
-- `uf_funded` (bool) — **interim definition** `len(funders) > 0` (any external funder), because `02` could not yet pin the exact Ukraine-Facility `scheme`/`id` in production (production tenders sampled had `funders=[]`). Tighten to the specific UF funder identifier once a UF-funded tender is located (open item tracked in `findings.md` §4/§8).
-- `funder_id` / `funder_name` (categorical, from `identifier.id` / `name_en`) — retained for analysis and to enable the UF-specific narrowing above; the bool is the primary feature.
+**UF identifier confirmed (2026-06-29, `findings.md` §4):** Ukraine Facility = `scheme: "XM-DAC"`, `id: "55000"`. Detection: `any(f["identifier"]["scheme"] == "XM-DAC" and f["identifier"]["id"] == "55000" for f in funders)`.
 
-**Caveat for `11`:** until the exact UF funder identifier is fixed, `uf_funded` is a broader "externally funded" proxy than strict Ukraine-Facility membership — surfaced so the UF effect isn't over-claimed.
+The feature is a **three-value integer** `uf_flag`, not a bool, because "pre-UF era" and "UF era, not funded" are meaningfully different states:
+
+| value | meaning |
+|-------|---------|
+| `0` | Tender signed before June 2024 — UF programme did not exist; absence of `XM-DAC/55000` is uninformative |
+| `1` | Tender signed June 2024 or later, not UF-funded — confirmed absence in the UF era |
+| `2` | Tender signed June 2024 or later, UF-funded (`XM-DAC/55000` present) |
+
+Using NaN for the pre-era state is avoided: XGBoost treats NaN as missing and learns an opaque default-split direction, which obscures the three-way distinction in SHAP output. An explicit integer gives a clean ordinal structure and fully interpretable SHAP effects.
+
+The June 2024 boundary is the UF programme start; the mandatory-field requirement (~September 2024) and the SASU frantic-monitoring period (to December 2024) are handled separately by Stage 7's training-window exclusion — not by this encoding.
 
 ### 3.2 Time-aware buyer reputation (the memorization fix — stricter than "prior procurements")
 
@@ -42,7 +51,7 @@ buyer_violation_rate_asof(tender T, buyer B) =
   / ( # monitorings for B resolved (positive or clean) with conclusion.datePublished < T.ref_time )
 ```
 
-with smoothing (e.g. Bayesian/Laplace) for buyers with few prior resolved monitorings, and a companion `buyer_prior_resolved_count` so the model can discount low-support rates. Computed via DuckDB window/as-of logic over the labeled data. Because it is purely a function of past *resolved* labels, it carries reputation's predictive value **without being a stand-in for buyer identity** — two different buyers with the same history get the same feature value.
+with a **minimum-observations floor** (default N=5): if the buyer has fewer than N prior resolved monitorings, `buyer_violation_rate_asof` falls back to the global violation prior rather than the buyer-specific rate. This prevents a single past violation on a low-history buyer from dominating the feature. `buyer_prior_resolved_count` is always emitted so the model can further discount low-support rates, and N is a config parameter to revisit after the full crawl. Computed via DuckDB window/as-of logic over the labeled data. Because it is purely a function of past *resolved* labels, it carries reputation's predictive value **without being a stand-in for buyer identity** — two different buyers with the same history get the same feature value.
 
 **Note on train/test interaction:** this as-of computation must also respect split boundaries — see `09`. The aggregate is computed on the timeline, but `09` verifies no test-period label contributes to any training-row feature.
 
@@ -70,7 +79,7 @@ Produces `data/derived/feature_matrix.parquet` + manifest: one row per tender, d
 | group | columns (illustrative) |
 |---|---|
 | target/meta | `violation`, `monitoring_status`, `label_asof`, `immature_label`, `ref_time` |
-| UF | `uf_funded`, `funder_id`, `funder_name` |
+| UF | `uf_flag` (0/1/2 integer — see §3.1) |
 | reputation | `buyer_violation_rate_asof`, `buyer_prior_resolved_count` |
 | value | `log_expected_value`, `value_vs_cpv_median`, `currency` |
 | procedure | `procurement_method_type`, `main_category` |
@@ -86,7 +95,7 @@ Guarantees: **no feature uses post-cutoff information**; **no raw buyer/supplier
 
 - **Reputation leakage via tender-time instead of label-time.** Mitigated by the as-of-on-conclusion-date definition (§3.2). This is the central correctness property of the stage.
 - **Cold-start buyers (no prior resolved monitorings).** `buyer_violation_rate_asof` is smoothed toward the global prior; `buyer_prior_resolved_count=0` lets the model down-weight it. No raw ID fallback.
-- **`uf_funded` is an interim `len(funders)>0` proxy (exact UF `scheme`/`id` pending `02` follow-up).** Flagged as a caveat; narrow to the specific UF identifier once found, and `11` checks UF-effect stability across the programme-introduction boundary.
+- **`uf_flag` pre-era boundary (June 2024).** Tenders before June 2024 get `uf_flag=0`; those after get `1` or `2` based on `XM-DAC/55000` presence. The boundary is a hard date, not inferred from the data — if the programme start date is revised, this constant must be updated. `11` should check SHAP stability across the boundary.
 - **Target encoding reintroduces memorization.** Avoided / strictly out-of-fold + as-of.
 - **High-cardinality CPV.** Reduced to division/group; raw CPV retained only for population logic (`06`), not as a 9000-way categorical.
 - **Encoder fit leaking across split.** Prevented by deferring all fitted encoders to train-only fitting in `09`/`10`; this stage emits only deterministic, fit-free columns plus an encoding plan.
@@ -104,7 +113,7 @@ This stage carries half of the **buyer-memorization guard** (the other half is t
 - **Cold-start handling:** a buyer with no prior resolved monitorings gets the smoothed global prior and `buyer_prior_resolved_count=0`; never a raw-ID fallback.
 - **No post-cutoff information:** every feature is derived from `06`'s pre-signing fields; per-feature coverage (from `06`) is respected and below-floor features are flagged, not imputed.
 - **Fit-free output:** only deterministic columns are emitted; all fitted encoders are deferred to train-only fitting in `09`/`10` (the matrix carries an encoding plan, not fitted state).
-- **UF proxy caveat:** `uf_funded` is the interim `len(funders)>0` proxy and is flagged as such until the exact UF `scheme`/`id` is confirmed (and the synthetic funder fixture is replaced — doc `12` §3).
+- **`uf_flag` encoding:** three-value integer (0/1/2) with confirmed identifier `XM-DAC/55000`. Fixture `tests/fixtures/tender_signed_with_funders.json` updated to real production structure (2026-06-29).
 
 **Test layers:** invariant (reputation as-of, no identity) + unit + contract.
 
