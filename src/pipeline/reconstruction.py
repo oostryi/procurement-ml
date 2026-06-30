@@ -299,6 +299,8 @@ def _pit_reconstruct(
             if tender_main_cpv is not None:
                 tender_main_cpv = str(tender_main_cpv)
 
+    funders_json = json.dumps(pre[-1]["payload"].get("funders") or []) if pre else "[]"
+
     return {
         "tender_id": entity_id,
         "cutoff_date_signed": cutoff.isoformat() if cutoff is not None else None,
@@ -306,6 +308,7 @@ def _pit_reconstruct(
         "leakage_basis": "pit_reconstructed",
         "buyer_code": merged.get("buyer_code"),
         "tender_main_cpv": tender_main_cpv,
+        "funders_json": funders_json,
         "_item_cpvs": item_cpvs,
         **{col: merged.get(col) for col, _, _ in _FIELD_ADMISSION if col != "buyer_code"},
     }
@@ -351,6 +354,8 @@ def _proxy_reconstruct(
         if tender_main_cpv is not None:
             tender_main_cpv = str(tender_main_cpv)
 
+    funders_json = json.dumps(payload.get("funders") or [])
+
     return {
         "tender_id": entity_id,
         "cutoff_date_signed": cutoff.isoformat() if cutoff is not None else None,
@@ -358,6 +363,7 @@ def _proxy_reconstruct(
         "leakage_basis": "current_state_proxy",
         "buyer_code": merged.get("buyer_code"),
         "tender_main_cpv": tender_main_cpv,
+        "funders_json": funders_json,
         "_item_cpvs": item_cpvs,
         **{col: merged.get(col) for col, _, _ in _FIELD_ADMISSION if col != "buyer_code"},
     }

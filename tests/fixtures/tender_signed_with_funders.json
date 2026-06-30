@@ -39,11 +39,25 @@
   ],
   "funders": [
     {
-      "name": "Світовий банк",
-      "name_en": "World Bank",
+      "name": "Програма ЄС (Ukraine Facility)",
+      "name_en": "Ukraine Facility",
       "identifier": {
         "scheme": "XM-DAC",
-        "id": "44000"
+        "id": "55000",
+        "legalName": "Програма допомоги ЄС (Ukraine Facility)"
+      },
+      "address": {
+        "streetAddress": "Rue de la Loi / Wetstraat, 175",
+        "locality": "Брюссель",
+        "region": "Brussel",
+        "postalCode": "1048",
+        "countryName": "Королівство Бельгія"
+      },
+      "contactPoint": {
+        "name": "Рада Європейського Союзу",
+        "email": "press.centre@consilium.europa.eu",
+        "telephone": "+3222816111",
+        "url": "https://european-union.europa.eu"
       }
     }
   ],
@@ -59,7 +73,7 @@
     {
       "id": "contract001",
       "status": "active",
-      "dateSigned": "2024-04-15T14:30:00+03:00",
+      "dateSigned": "2024-07-15T14:30:00+03:00",
       "value": {
         "amount": 118500000.0,
         "currency": "UAH"
