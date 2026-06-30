@@ -62,11 +62,15 @@ class LabelConfig(BaseModel):
     base_table_path: Path = Path("data/derived/base_table.parquet")
     monitorings_dir: Path = Path("data/raw/monitorings")
     output_path: Path = Path("data/derived/labeled_base_table.parquet")
-    # ISO date snapshot; None = use latest available monitoring data
+    # ISO date snapshot; None = use today (all available monitoring data)
     label_asof: str | None = None
     # option1: unmonitored tenders count as negative (default)
     # option2: monitored-only — unmonitored rows are excluded
     mode: str = "option1"
+    # Tenders whose (label_asof − cutoff_date_signed) < this threshold are
+    # flagged immature_label=True. Default 90 days; revisit after Stage 0
+    # lag distribution is computed from real crawled data.
+    immature_threshold_days: int = 90
 
 
 class FeatureConfig(BaseModel):

@@ -39,7 +39,7 @@ A tender may have multiple monitorings; resolution precedence: **any resolved-po
 ```
 violation = 1  : tender has a resolved-positive monitoring
 violation = 0  : tender is monitored-clean  OR  never monitored      (option 1, default)
-monitoring_status ∈ {monitored_violation, monitored_clean, never_monitored, censored}
+monitoring_status ∈ {monitored_violation, monitored_clean, never_monitored, censored, ambiguous}
 ```
 
 `monitoring_status` is a **first-class column**, not just an intermediate — it is what makes option 2 a config flag rather than a rewrite, and what `11` uses to slice metrics.
@@ -65,6 +65,8 @@ class LabelConfig:
 
 `option2_monitored_only` restricts the supervised set to `monitoring_status ∈ {monitored_violation, monitored_clean}` — clean labels, smaller dataset. Per the decision in the spec, ship option 1; flip to option 2 as the follow-up experiment once `02` reveals real monitored volume. One flag, identical downstream contract.
 
+**Both options must be run and compared in Stage 9 (2026-06-29 decision).** Option 1's PU contamination (undetected violations labelled negative) and option 2's selection bias (SASU targets suspicious tenders, so "monitored-clean" is not a random negative) pull in opposite directions. Neither is correct in isolation. `11` is required to train and evaluate under both modes and report the metric sensitivity — not pick one and present it as ground truth. The option-1 model is the primary deliverable; the option-2 comparison is an honesty check.
+
 ---
 
 ## 4. Downstream Readiness (Data Contract Output)
@@ -74,11 +76,12 @@ Produces `data/derived/labeled_base_table.parquet` + manifest: the `06` base tab
 | column | meaning |
 |---|---|
 | `violation` | target (per active label mode) |
-| `monitoring_status` | {monitored_violation, monitored_clean, never_monitored, censored} |
-| `violation_types` | retained array (optional multi-label analysis) |
+| `monitoring_status` | {monitored_violation, monitored_clean, never_monitored, censored, ambiguous} |
+| `violation_types` | retained JSON array string (optional multi-label analysis) |
 | `label_asof` | snapshot date the label was computed from |
 | `label_maturity_days` | `label_asof − cutoff_date_signed` |
 | `immature_label` | bool |
+| `conclusion_date_published` | ISO8601 string; earliest positive conclusion date for violations, latest negative for clean, None otherwise — consumed by Stage 6 for the reputation as-of join |
 
 Guarantees: target is reproducible from `label_asof` (no future leakage); the PU structure is explicit and sliceable; option 2 is reachable without schema change. `08` adds features onto this; `09` uses `monitoring_status`/maturity for split design; `11` uses them for honest reporting.
 
